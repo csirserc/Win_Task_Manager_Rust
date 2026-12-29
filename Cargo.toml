@@ -1,0 +1,42 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/tm-core",
+    "crates/tm-platform",
+    "crates/tm-ui",
+    "crates/tm-app",
+]
+
+[workspace.package]
+version = "1.0.0"
+edition = "2024"
+rust-version = "1.95"
+# Proprietary: CSIR-SERC is the sole owner. See LICENSE.md and EULA.md.
+license-file = "LICENSE.md"
+publish = false
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Fonts are bundled from `crates/tm-ui/assets/fonts`, so the heavyweight
+# `system_fonts` enumeration and the `links` opener are left out.
+eframe = { version = "0.38.1", default-features = false, features = [
+    "accesskit",
+    "clipboard",
+    "default_fonts",
+    "links",
+    "wgpu",
+] }
+egui = "0.38.1"
+windows = { version = "0.101.0" }
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+opt-level = 3
+panic = "abort"
+incremental = false
+
+[profile.dev.package."*"]
+opt-level = 2

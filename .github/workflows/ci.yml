@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Unit tests
+        run: cargo test --workspace
+      - name: Build and stage portable release assets
+        shell: pwsh
+        run: ./package.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RustTaskManager-windows-x64-ci
+          path: |
+            dist/RustTaskManager-*-windows-x64.exe
+            dist/RustTaskManager-*-windows-x64-portable.zip
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
