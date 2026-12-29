@@ -129,15 +129,35 @@ pub fn paint_icon(
             line(&[(0.3, 0.32), (0.5, 0.12), (0.7, 0.32)]);
         }
         Icon::Users => {
-            circle(0.5, 0.28, 0.16);
-            let arc: Vec<(f32, f32)> = (0..=16)
+            // Primary person: head + flat-topped torso with rounded shoulders.
+            circle(0.375, 0.30, 0.16);
+            let mut body: Vec<(f32, f32)> = vec![(0.085, 0.88), (0.085, 0.80)];
+            for i in 0..=8 {
+                let a = (180.0 + 90.0 * i as f32 / 8.0).to_radians();
+                body.push((0.25 + 0.165 * a.cos(), 0.80 + 0.165 * a.sin()));
+            }
+            body.push((0.50, 0.635));
+            for i in 0..=8 {
+                let a = (270.0 + 90.0 * i as f32 / 8.0).to_radians();
+                body.push((0.50 + 0.165 * a.cos(), 0.80 + 0.165 * a.sin()));
+            }
+            body.push((0.665, 0.88));
+            line(&body);
+
+            // Secondary person peeking out behind on the right.
+            let head: Vec<(f32, f32)> = (0..=10)
                 .map(|i| {
-                    let t = i as f32 / 16.0;
-                    let a = std::f32::consts::PI * (1.0 - t);
-                    (0.5 + 0.36 * a.cos(), 0.56 + 0.34 * a.sin())
+                    let a = (-55.0 + 110.0 * i as f32 / 10.0).to_radians();
+                    (0.70 + 0.15 * a.cos(), 0.30 + 0.15 * a.sin())
                 })
                 .collect();
-            line(&arc);
+            line(&head);
+            let mut shoulder: Vec<(f32, f32)> = vec![(0.93, 0.88), (0.93, 0.80)];
+            for i in 0..=10 {
+                let a = (78.0 * i as f32 / 10.0).to_radians();
+                shoulder.push((0.76 + 0.17 * a.cos(), 0.80 - 0.17 * a.sin()));
+            }
+            line(&shoulder);
         }
         Icon::Settings => {
             circle(0.5, 0.5, 0.19);

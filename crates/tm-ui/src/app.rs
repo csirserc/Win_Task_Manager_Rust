@@ -520,9 +520,11 @@ impl TaskManagerApp {
     // -----------------------------------------------------------------------
 
     fn sidebar(&mut self, ui: &mut Ui, pal: &Palette) {
-        // Floating frosted-glass slab inset from the window edge.
+        // Floating frosted-glass slab inset from the window edge. The painted
+        // slab and the content laid out on top of it share the same geometry:
+        // everything sits `SIDEBAR_PAD` inside the slab on every side.
         let panel_rect = ui.max_rect();
-        let slab = panel_rect.shrink2(Vec2::new(10.0, 10.0));
+        let slab = panel_rect.shrink2(Vec2::splat(SIDEBAR_SLAB_INSET));
         let slab_radius = CornerRadius::same(22);
         let painter = ui.painter();
         let shadow = Shadow {
@@ -541,14 +543,41 @@ impl TaskManagerApp {
         );
         theme::paint_top_highlight(painter, slab, 22.0, pal.highlight);
 
+        let elevated = self
+            .snapshot
+            .as_ref()
+            .map(|s| s.identity.is_elevated)
+            .unwrap_or(false);
+        let inset = (SIDEBAR_SLAB_INSET + SIDEBAR_PAD) as i8;
+
+        // Footer first: a frameless nested bottom panel measures its own height
+        // and pins the live row + account card to the bottom of the slab, so
+        // the navigation above can never collide with it or be pushed out,
+        // whatever the window height or text wrapping.
+        egui::Panel::bottom("sidebar_footer")
+            .resizable(false)
+            .show_separator_line(false)
+            .frame(Frame::NONE.inner_margin(Margin {
+                left: inset,
+                right: inset,
+                top: 2,
+                bottom: inset,
+            }))
+            .show(ui, |ui| {
+                self.sidebar_status(ui, pal, elevated);
+            });
+
+        // Brand and navigation fill the remaining top part of the slab.
         Frame::NONE
             .inner_margin(Margin {
-                left: 14,
-                right: 12,
-                top: 6,
-                bottom: 2,
+                left: inset,
+                right: inset,
+                top: inset,
+                bottom: 8,
             })
             .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+
                 // Brand
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 10.0;
@@ -564,7 +593,7 @@ impl TaskManagerApp {
                         ui.label(RichText::new("Native Windows monitor").size(10.5).color(pal.faint));
                     });
                 });
-                ui.add_space(18.0);
+                ui.add_space(12.0);
 
                 let process_count = self.snapshot.as_ref().map(|s| s.processes.len());
                 let running_services = self.services.ready().map(|l| {
@@ -584,7 +613,7 @@ impl TaskManagerApp {
                     if nav_item(ui, "Performance", Icon::Performance, self.page == Page::Performance, None, pal).clicked() {
                         self.set_page(Page::Performance);
                     }
-                    ui.add_space(10.0);
+                    ui.add_space(6.0);
                     nav_section_label(ui, "SYSTEM", pal);
                     if nav_item(ui, "Services", Icon::Services, self.page == Page::Services, running_services.map(|n| n.to_string()), pal).clicked() {
                         self.set_page(Page::Services);
@@ -595,25 +624,12 @@ impl TaskManagerApp {
                     if nav_item(ui, "Users", Icon::Users, self.page == Page::Users, None, pal).clicked() {
                         self.set_page(Page::Users);
                     }
-                    ui.add_space(10.0);
+                    ui.add_space(6.0);
                     nav_section_label(ui, "PREFERENCES", pal);
                     if nav_item(ui, "Settings", Icon::Settings, self.page == Page::Settings, None, pal).clicked() {
                         self.set_page(Page::Settings);
                     }
                 });
-
-                // Bottom block pinned to the bottom of the sidebar.
-                let elevated = self
-                    .snapshot
-                    .as_ref()
-                    .map(|s| s.identity.is_elevated)
-                    .unwrap_or(false);
-                let reserve = if elevated { 96.0 } else { 160.0 };
-                let avail = ui.available_height();
-                if avail > reserve {
-                    ui.add_space(avail - reserve);
-                }
-                self.sidebar_status(ui, pal, elevated);
             });
     }
 
@@ -1294,7 +1310,7 @@ impl eframe::App for TaskManagerApp {
         theme::paint_backdrop(&bg_painter, window_rect, &pal);
 
         egui::Panel::left("sidebar")
-            .exact_size(224.0)
+            .exact_size(SIDEBAR_WIDTH)
             .resizable(false)
             .show_separator_line(false)
             .frame(Frame::NONE)
@@ -1334,6 +1350,13 @@ impl eframe::App for TaskManagerApp {
 // Free helpers used by the root layout
 // ---------------------------------------------------------------------------
 
+/// Total width of the left navigation panel (including the floating slab inset).
+const SIDEBAR_WIDTH: f32 = 240.0;
+/// Gap between the window edge and the floating sidebar slab.
+const SIDEBAR_SLAB_INSET: f32 = 10.0;
+/// Padding between the slab edge and the sidebar content on every side.
+const SIDEBAR_PAD: f32 = 16.0;
+
 fn paint_logo(painter: &egui::Painter, rect: Rect, pal: &Palette) {
     let r = CornerRadius::same(10);
     painter.rect_filled(rect, r, Palette::soft(pal.accent, 0.16));
@@ -1356,14 +1379,25 @@ fn paint_logo(painter: &egui::Painter, rect: Rect, pal: &Palette) {
     painter.circle_filled(Pos2::new(center.x, center.y + 1.0), 2.4, pal.accent);
 }
 
+/// Section caption aligned with the left edge of the nav icons.
 fn nav_section_label(ui: &mut Ui, text: &str, pal: &Palette) {
-    ui.add_space(6.0);
+    ui.add_space(4.0);
     ui.horizontal(|ui| {
-        ui.add_space(8.0);
+        ui.add_space(NAV_ICON_LEFT);
         ui.label(RichText::new(text).size(10.0).color(pal.faint));
     });
     ui.add_space(2.0);
 }
+
+/// Left inset of the nav icons (and section captions) inside a nav row.
+const NAV_ICON_LEFT: f32 = 9.0;
+/// Centre of the nav icons inside a nav row.
+const NAV_ICON_CENTER: f32 = NAV_ICON_LEFT + 8.5;
+/// Left edge of the nav labels inside a nav row.
+const NAV_LABEL_LEFT: f32 = 35.0;
+/// Height of a single navigation row. Kept compact enough that the full list
+/// still fits between the brand and the footer at the minimum window height.
+const NAV_ROW_HEIGHT: f32 = 34.0;
 
 fn nav_item(
     ui: &mut Ui,
@@ -1374,7 +1408,7 @@ fn nav_item(
     pal: &Palette,
 ) -> Response {
     let width = ui.available_width();
-    let (rect, resp) = ui.allocate_exact_size(Vec2::new(width, 36.0), Sense::click());
+    let (rect, resp) = ui.allocate_exact_size(Vec2::new(width, NAV_ROW_HEIGHT), Sense::click());
     if !ui.is_rect_visible(rect) {
         return resp;
     }
@@ -1410,10 +1444,13 @@ fn nav_item(
     }
     let idle_fg = mix(pal.muted, pal.text, hover_t.max(active_t * 0.85));
     let fg = mix(idle_fg, mix(pal.text, pal.accent, 0.75), active_t * (1.0 - hover_t * 0.6));
-    let icon_rect = Rect::from_center_size(Pos2::new(rect.left() + 25.0, rect.center().y), Vec2::splat(17.0));
+    let icon_rect = Rect::from_center_size(
+        Pos2::new(rect.left() + NAV_ICON_CENTER, rect.center().y),
+        Vec2::splat(17.0),
+    );
     paint_icon(painter, icon_rect, icon, fg, 1.12);
     painter.text(
-        Pos2::new(rect.left() + 42.0, rect.center().y),
+        Pos2::new(rect.left() + NAV_LABEL_LEFT, rect.center().y),
         Align2::LEFT_CENTER,
         label,
         FontId::new(13.5, theme::font_medium(13.5).family),

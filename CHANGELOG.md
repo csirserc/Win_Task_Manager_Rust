@@ -4,6 +4,19 @@ All notable changes to Rust Task Manager are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- **Sidebar layout**: the brand, section captions, navigation icons, labels,
+  counts and active pill now share one padding grid inside the floating slab
+  instead of spilling past its top-left corner. The footer (live status and
+  account card) is pinned with a nested bottom panel instead of a hard-coded
+  height reserve, and the navigation is compact enough that it never collides
+  with the footer at the minimum window size (`1020 × 660`).
+- **Users icon** is now a two-person silhouette instead of a circle-and-arc
+  glyph that read as a smiley at 17 px.
+
 ## [v1.0.0] - 2026-12-29
 
 First tagged release: **Rust Task Manager v1** (Windows x64 portable).
