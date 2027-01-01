@@ -6,6 +6,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [v2.0.0] - 2026-12-31
+
+Second release: **Rust Task Manager v2** (Windows x64 portable) — soft-surface
+UI redesign with persistent CSIR-SERC licensing.
+
 ### Added
 
 - **CSIR-SERC licensing footer**: a persistent ownership block pinned to the

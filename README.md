@@ -1,7 +1,7 @@
 # Rust Task Manager
 
 [![Release](https://img.shields.io/github/v/release/csirserc/Win_Task_Manager_Rust?style=flat-square&color=4cc2ff)](https://github.com/csirserc/Win_Task_Manager_Rust/releases/latest)
-[![Version](https://img.shields.io/badge/version-v1.0.0-4cc2ff?style=flat-square)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-v2.0.0-4cc2ff?style=flat-square)](CHANGELOG.md)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011%20x64-38bdf8?style=flat-square)](#requirements)
 [![Built with Rust](https://img.shields.io/badge/built%20with-Rust%201.95%2B-f74c00?style=flat-square&logo=rust&logoColor=white)](https://www.rust-lang.org)
 [![License](https://img.shields.io/badge/license-Proprietary%20%C2%B7%20CSIR--SERC-7c3aed?style=flat-square)](LICENSE.md)
@@ -18,13 +18,13 @@ charts — shipped as **one self-contained portable executable**.
 
 ## Download
 
-Grab the latest build from **[Releases → v1.0.0](https://github.com/csirserc/Win_Task_Manager_Rust/releases/tag/v1.0.0)**:
+Grab the latest build from **[Releases → v2.0.0](https://github.com/csirserc/Win_Task_Manager_Rust/releases/tag/v2.0.0)**:
 
 | Release asset | Description |
 | --- | --- |
-| [`RustTaskManager-1.0.0-windows-x64.exe`](https://github.com/csirserc/Win_Task_Manager_Rust/releases/download/v1.0.0/RustTaskManager-1.0.0-windows-x64.exe) | **Single-file portable app** — copy anywhere and run. Recommended. |
-| [`RustTaskManager-1.0.0-windows-x64-portable.zip`](https://github.com/csirserc/Win_Task_Manager_Rust/releases/download/v1.0.0/RustTaskManager-1.0.0-windows-x64-portable.zip) | The exe plus `README.md`, `LICENSE.md`, `EULA.md` and `THIRD_PARTY_NOTICES.md`. |
-| [`SHA256SUMS.txt`](https://github.com/csirserc/Win_Task_Manager_Rust/releases/download/v1.0.0/SHA256SUMS.txt) | SHA-256 checksums for both downloads. |
+| [`RustTaskManager-2.0.0-windows-x64.exe`](https://github.com/csirserc/Win_Task_Manager_Rust/releases/download/v2.0.0/RustTaskManager-2.0.0-windows-x64.exe) | **Single-file portable app** — copy anywhere and run. Recommended. |
+| [`RustTaskManager-2.0.0-windows-x64-portable.zip`](https://github.com/csirserc/Win_Task_Manager_Rust/releases/download/v2.0.0/RustTaskManager-2.0.0-windows-x64-portable.zip) | The exe plus `README.md`, `LICENSE.md`, `EULA.md` and `THIRD_PARTY_NOTICES.md`. |
+| [`SHA256SUMS.txt`](https://github.com/csirserc/Win_Task_Manager_Rust/releases/download/v2.0.0/SHA256SUMS.txt) | SHA-256 checksums for both downloads. |
 
 - No installer, no runtime, no DLLs, no network access.
 - Everything is inside the ~13.7 MB executable: Noto Sans / Noto Sans Mono
@@ -155,8 +155,8 @@ stripped, `panic = "abort"`) and stages the release assets in `dist\`:
 | File | Purpose |
 | --- | --- |
 | `RustTaskManager.exe` | Plain portable exe, same bits as the versioned copy. |
-| `RustTaskManager-1.0.0-windows-x64.exe` | Versioned exe attached to the GitHub Release. |
-| `RustTaskManager-1.0.0-windows-x64-portable.zip` | Exe + README, LICENSE, EULA and third-party notices. |
+| `RustTaskManager-2.0.0-windows-x64.exe` | Versioned exe attached to the GitHub Release. |
+| `RustTaskManager-2.0.0-windows-x64-portable.zip` | Exe + README, LICENSE, EULA and third-party notices. |
 | `SHA256SUMS.txt` | Checksums for the two versioned assets. |
 
 Use `-SkipBuild` to re-stage an existing release build.
