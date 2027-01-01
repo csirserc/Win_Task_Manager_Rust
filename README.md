@@ -7,14 +7,14 @@
 [![License](https://img.shields.io/badge/license-Proprietary%20%C2%B7%20CSIR--SERC-7c3aed?style=flat-square)](LICENSE.md)
 
 A standalone, pure-Rust Windows task manager and performance monitor with a
-fluid glassmorphism interface, bundled Noto Sans typography, live gauges and
-charts — shipped as **one self-contained portable executable**.
+calm, soft-surface interface, live gauges and charts — shipped as **one
+self-contained portable executable**. No installer, no runtime, no DLLs.
 
 > **Owner:** CSIR-SERC (Council of Scientific and Industrial Research – Structural
 > Engineering Research Centre) is the sole and exclusive owner of Rust Task
 > Manager. See [License, ownership & EULA](#license-ownership--eula).
 
-![Rust Task Manager — Overview](docs/screenshots/overview-dark.png)
+![Rust Task Manager — Overview](docs/screenshots/overview.png)
 
 ## Download
 
@@ -26,7 +26,6 @@ Grab the latest build from **[Releases → v2.0.0](https://github.com/csirserc/W
 | [`RustTaskManager-2.0.0-windows-x64-portable.zip`](https://github.com/csirserc/Win_Task_Manager_Rust/releases/download/v2.0.0/RustTaskManager-2.0.0-windows-x64-portable.zip) | The exe plus `README.md`, `LICENSE.md`, `EULA.md` and `THIRD_PARTY_NOTICES.md`. |
 | [`SHA256SUMS.txt`](https://github.com/csirserc/Win_Task_Manager_Rust/releases/download/v2.0.0/SHA256SUMS.txt) | SHA-256 checksums for both downloads. |
 
-- No installer, no runtime, no DLLs, no network access.
 - Everything is inside the ~13.7 MB executable: Noto Sans / Noto Sans Mono
   fonts, the app icon, version resources and the DPI-aware manifest.
 - The build is not code-signed yet, so Windows SmartScreen may ask you to
@@ -44,32 +43,29 @@ Grab the latest build from **[Releases → v2.0.0](https://github.com/csirserc/W
 
 <table>
   <tr>
-    <td width="50%" valign="top"><img src="docs/screenshots/processes-dark.png" alt="Processes list with details pane"><br><b>Processes</b> — sortable list, filtering and a live details pane with CPU/memory sparklines, priority, efficiency mode and shortcuts for properties, affinity and ending tasks.</td>
-    <td width="50%" valign="top"><img src="docs/screenshots/processes-tree-dark.png" alt="Processes tree view"><br><b>Tree view</b> — parent/child hierarchy with collapsible subtrees, plus a one-click <i>End tree</i>.</td>
+    <td width="50%" valign="top"><img src="docs/screenshots/processes.png" alt="Processes list with details pane"><br><b>Processes</b> — sortable list and tree view, live filtering, and a details pane with per-process sparklines, priority, efficiency mode and actions.</td>
+    <td width="50%" valign="top"><img src="docs/screenshots/performance.png" alt="Performance — CPU"><br><b>Performance</b> — CPU, Memory, GPU, Disk and Network views with 1/5/15-minute history, per-core mini charts and hover crosshairs.</td>
   </tr>
   <tr>
-    <td width="50%" valign="top"><img src="docs/screenshots/performance-cpu-dark.png" alt="Performance — CPU"><br><b>Performance · CPU</b> — user/kernel stacked chart, per-logical-processor mini charts and hardware summary.</td>
-    <td width="50%" valign="top"><img src="docs/screenshots/performance-memory-dark.png" alt="Performance — Memory"><br><b>Performance · Memory</b> — in-use, available and committed memory over 1/5/15-minute windows, with a full composition breakdown.</td>
+    <td width="50%" valign="top"><img src="docs/screenshots/services.png" alt="Services"><br><b>Services</b> — searchable service list with start type, PID and start / stop / restart controls (elevation required for changes).</td>
+    <td width="50%" valign="top"><img src="docs/screenshots/startup.png" alt="Startup apps"><br><b>Startup apps</b> — per-user and machine-wide sign-in entries from Registry Run keys and Startup folders, toggled on or off.</td>
   </tr>
   <tr>
-    <td width="50%" valign="top"><img src="docs/screenshots/services-dark.png" alt="Services"><br><b>Services</b> — searchable service list with start type and start/stop/restart controls (elevation required for changes).</td>
-    <td width="50%" valign="top"><img src="docs/screenshots/startup-dark.png" alt="Startup apps"><br><b>Startup apps</b> — per-user and machine-wide startup entries with enable/disable switches.</td>
+    <td width="50%" valign="top"><img src="docs/screenshots/users.png" alt="Users and sessions"><br><b>Users</b> — signed-in sessions and accounts with per-session resource totals.</td>
+    <td width="50%" valign="top"><img src="docs/screenshots/settings.png" alt="Settings"><br><b>Settings</b> — Start with Windows, theme, accent colour, sampling interval, elevation and about information.</td>
   </tr>
   <tr>
-    <td width="50%" valign="top"><img src="docs/screenshots/settings-dark.png" alt="Settings — Startup"><br><b>Settings · Startup</b> — one-click <i>Start with Windows</i>, live status, theme, accent colour and sampling interval.</td>
-    <td width="50%" valign="top"><img src="docs/screenshots/about-dark.png" alt="Settings — About"><br><b>Settings · About</b> — ownership, license, the EULA link, data sources and the version badge.</td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top"><img src="docs/screenshots/overview-light.png" alt="Overview in the light theme"><br><b>Light theme</b> — follow Windows or pin Dark / Light in Settings.</td>
+    <td width="50%" valign="top"><img src="docs/screenshots/overview-dark.png" alt="Overview in the dark theme"><br><b>Dark theme</b> — follow Windows or pin Dark / Light in Settings; five accent colours.</td>
     <td width="50%" valign="top"></td>
   </tr>
 </table>
 
 ## Highlights
 
-- **Fluid glass UI** — frosted translucent cards, a floating sidebar, an
-  ambient accent-tinted backdrop, soft shadows and eased hover/selection
-  animations. Dark and light themes, five accent colours.
+- **Soft, organized interface** — flat surfaces, pastel data colours and one
+  consistent spacing grid: a solid navigation panel, white cards on a soft
+  paper canvas, gentle shadows and eased hover/selection animations. Dark and
+  light themes, five accent colours.
 - **Bundled Noto typography** — Noto Sans (Regular / Medium / SemiBold / Bold)
   and Noto Sans Mono (Regular / Medium) are compiled into the executable, so
   text looks identical on every PC without depending on system fonts.
@@ -176,7 +172,7 @@ Use `-SkipBuild` to re-stage an existing release build.
 To cut a new release:
 
 1. Bump `version` in the workspace `Cargo.toml` and add a section to
-   `CHANGELOG.md`.
+   [CHANGELOG.md](CHANGELOG.md).
 2. Commit, then tag and push:
 
    ```powershell
@@ -193,7 +189,7 @@ To cut a new release:
 | --- | --- |
 | `tm-core` | Domain model, snapshot math, history buffers, process tree, formatting. No Windows dependencies. |
 | `tm-platform` | All Win32 FFI: collectors (CPU, memory, GPU via DXGI, disk, network, processes), actions, services, startup apps and the autostart registry helper. |
-| `tm-ui` | egui/eframe 0.38 interface: glass theme, widgets, charts, pages, bundled fonts. |
+| `tm-ui` | egui/eframe 0.38 interface: soft theme, widgets, charts, pages, bundled fonts. |
 | `tm-app` | Binary wiring: collector/worker threads, repaint wake-ups, window icon, manifest and version resources. |
 
 More detail: [CHANGELOG.md](CHANGELOG.md) · [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
@@ -212,9 +208,9 @@ published for transparency and release distribution only.
 - **License:** [LICENSE.md](LICENSE.md)
 - **End User License Agreement:** [EULA.md](EULA.md) — hosted at
   <https://github.com/csirserc/Win_Task_Manager_Rust/blob/main/EULA.md> and
-  linked in the app under **Settings → About → EULA**.
-  The v1 EULA text is a draft pending CSIR-SERC's legal approval; the hosted
-  copy governs use once finalised.
+  linked in the app under **Settings → About → EULA** and in the bottom
+  status bar of every page. The EULA text is a draft pending CSIR-SERC's
+  legal approval; the hosted copy governs use once finalised.
 - **Third-party components:** [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
   lists the open-source Rust crates used to build the executable. Bundled Noto
   Sans and Noto Sans Mono fonts are © The Noto Project Authors and licensed
