@@ -1,10 +1,12 @@
-//! Colour palette, typography, glass backdrop and egui styling.
+//! Soft colour palette, typography and egui styling. The design language is
+//! flat and calm: solid pastel surfaces, muted ink, generous whitespace and
+//! one consistent spacing grid — no glass, gradients or glow effects.
 
 use std::sync::{Arc, OnceLock};
 
 use eframe::egui::{
     self, Color32, Context, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Margin,
-    Mesh, Pos2, Rect, Shadow, Shape, Stroke, TextStyle, Theme, Visuals,
+    Pos2, Rect, Shadow, Stroke, TextStyle, Theme, Visuals,
 };
 use egui::style::{WidgetVisuals, Widgets};
 
@@ -50,6 +52,35 @@ pub struct Palette {
     pub track: Color32,
     pub grid: Color32,
     pub chart_bg: Color32,
+    // Material Design 3 colour roles. The fields above stay for the many
+    // existing call sites; new M3 components use these tokens directly.
+    /// M3 `surfaceContainer` — elevated cards and menus.
+    pub surface_container: Color32,
+    /// M3 `surfaceContainerHigh` — dialogs and the topmost layers.
+    pub surface_container_high: Color32,
+    /// M3 `surfaceContainerLow` — the status bar and low-emphasis fills.
+    pub surface_container_low: Color32,
+    /// M3 `primaryContainer` — tonal fills for selected navigation items.
+    pub primary_container: Color32,
+    pub on_primary_container: Color32,
+    /// M3 `secondaryContainer` — tonal buttons and segmented selections.
+    pub secondary_container: Color32,
+    pub on_secondary_container: Color32,
+    /// M3 `tertiary` accent for secondary data series.
+    pub tertiary: Color32,
+    /// M3 `outlineVariant` — hairline dividers and card borders.
+    pub outline_variant: Color32,
+    /// M3 `errorContainer` / `onErrorContainer` for danger surfaces.
+    pub error_container: Color32,
+    pub on_error_container: Color32,
+    /// M3 `inverseSurface` / `inverseOnSurface` for snackbars (toasts).
+    pub inverse_surface: Color32,
+    pub inverse_on_surface: Color32,
+    /// M3 `scrim` behind modal dialogs.
+    pub scrim: Color32,
+    /// M3 `surfaceBright` / `surfaceDim` extremes for the backdrop.
+    pub surface_bright: Color32,
+    pub surface_dim: Color32,
     pub cpu: Color32,
     pub mem: Color32,
     pub gpu: Color32,
@@ -65,98 +96,130 @@ fn rgb(hex: u32) -> Color32 {
     Color32::from_rgb((hex >> 16) as u8, (hex >> 8) as u8, hex as u8)
 }
 
-fn rgba(r: u8, g: u8, b: u8, a: u8) -> Color32 {
-    Color32::from_rgba_unmultiplied(r, g, b, a)
-}
-
 impl Palette {
+    /// Soft deep-slate dark theme: muted surfaces, pastel data series.
     pub fn dark(accent: Accent) -> Self {
         let (ar, ag, ab) = accent.rgb();
+        // Soften the accent slightly towards white so it never reads neon.
+        let accent_soft = mix(Color32::from_rgb(ar, ag, ab), Color32::WHITE, 0.18);
         Self {
             dark: true,
-            bg: rgb(0x06090F),
-            bg_top: rgb(0x0C1422),
-            bg_bottom: rgb(0x05080E),
-            glow_accent: rgba(ar, ag, ab, 92),
-            glow_secondary: rgba(0x4C, 0x63, 0xF5, 72),
-            glow_tertiary: rgba(0x14, 0xB8, 0xD4, 40),
-            sidebar: rgba(255, 255, 255, 13),
-            card: rgba(255, 255, 255, 15),
-            card_hover: rgba(255, 255, 255, 17),
-            elevated: rgba(255, 255, 255, 10),
-            popup: rgba(16, 24, 37, 248),
-            control: rgba(255, 255, 255, 15),
-            control_hover: rgba(255, 255, 255, 26),
-            border: rgba(255, 255, 255, 24),
-            border_strong: rgba(255, 255, 255, 48),
-            highlight: rgba(255, 255, 255, 40),
-            text: rgb(0xEDF3FA),
-            muted: rgb(0x9BAFC5),
-            faint: rgb(0x6C8299),
-            accent: Color32::from_rgb(ar, ag, ab),
-            on_accent: rgb(0x04121C),
+            bg: rgb(0x161E29),
+            bg_top: rgb(0x161E29),
+            bg_bottom: rgb(0x161E29),
+            glow_accent: Color32::TRANSPARENT,
+            glow_secondary: Color32::TRANSPARENT,
+            glow_tertiary: Color32::TRANSPARENT,
+            sidebar: rgb(0x1B2431),
+            card: rgb(0x202B3A),
+            card_hover: rgb(0x253142),
+            elevated: rgb(0x263345),
+            popup: rgb(0x232F40),
+            control: rgb(0x263345),
+            control_hover: rgb(0x2E3D52),
+            border: rgb(0x2E3D52),
+            border_strong: rgb(0x3D5069),
+            highlight: Color32::TRANSPARENT,
+            text: rgb(0xE4EBF3),
+            muted: rgb(0x9AA9BC),
+            faint: rgb(0x6E8098),
+            accent: accent_soft,
+            on_accent: rgb(0x101A26),
             on_danger: rgb(0x2A0A0D),
-            track: rgba(255, 255, 255, 22),
-            grid: rgba(255, 255, 255, 15),
-            chart_bg: rgba(4, 8, 15, 96),
-            cpu: Color32::from_rgb(0x56, 0xA4, 0xFF),
-            mem: Color32::from_rgb(0xB6, 0x93, 0xFF),
-            gpu: Color32::from_rgb(0x45, 0xE0, 0x9F),
-            disk: Color32::from_rgb(0xFF, 0xB8, 0x5A),
-            net_up: Color32::from_rgb(0xFF, 0x80, 0x98),
-            net_down: Color32::from_rgb(0x4F, 0xD6, 0xEC),
-            good: Color32::from_rgb(0x45, 0xE0, 0x9F),
-            warn: Color32::from_rgb(0xFF, 0xCB, 0x5C),
-            danger: Color32::from_rgb(0xFF, 0x64, 0x74),
+            track: rgb(0x2E3D52),
+            grid: rgb(0x2A394D),
+            chart_bg: rgb(0x1B2431),
+            surface_container: rgb(0x202B3A),
+            surface_container_high: rgb(0x263345),
+            surface_container_low: rgb(0x1B2431),
+            primary_container: mix(accent_soft, rgb(0x1B2431), 0.62),
+            on_primary_container: mix(accent_soft, Color32::WHITE, 0.55),
+            secondary_container: mix(accent_soft, rgb(0x263345), 0.72),
+            on_secondary_container: mix(accent_soft, Color32::WHITE, 0.45),
+            tertiary: rgb(0x7FC8B5),
+            outline_variant: rgb(0x2E3D52),
+            error_container: rgb(0x4A2830),
+            on_error_container: rgb(0xF2B8BC),
+            inverse_surface: rgb(0xE4EBF3),
+            inverse_on_surface: rgb(0x1B2431),
+            scrim: Color32::from_black_alpha(150),
+            surface_bright: rgb(0x263345),
+            surface_dim: rgb(0x111823),
+            cpu: rgb(0x7FB3E0),
+            mem: rgb(0xB3A6F2),
+            gpu: rgb(0x6BC79B),
+            disk: rgb(0xF2B97E),
+            net_up: rgb(0xF29A9A),
+            net_down: rgb(0x6FCBDC),
+            good: rgb(0x5CBF8A),
+            warn: rgb(0xEFB35C),
+            danger: rgb(0xF08080),
         }
     }
 
+    /// Soft paper light theme: white cards on a warm cool-gray canvas,
+    /// pastel data series, muted ink.
     pub fn light(accent: Accent) -> Self {
-        let (ar, ag, ab) = accent.rgb();
-        // Darken the accent a little on light backgrounds for readable text.
+        // Softened, slightly desaturated accent for legibility on paper.
         let accent_l = match accent {
-            Accent::Sky => Color32::from_rgb(0x0B, 0x7F, 0xD4),
-            Accent::Violet => Color32::from_rgb(0x66, 0x45, 0xE0),
-            Accent::Emerald => Color32::from_rgb(0x0C, 0x9A, 0x6A),
-            Accent::Amber => Color32::from_rgb(0xBE, 0x74, 0x06),
-            Accent::Rose => Color32::from_rgb(0xDC, 0x3B, 0x5A),
+            Accent::Sky => rgb(0x4A90D9),
+            Accent::Violet => rgb(0x8B7BD8),
+            Accent::Emerald => rgb(0x3FA98A),
+            Accent::Amber => rgb(0xD99A45),
+            Accent::Rose => rgb(0xE07A8A),
         };
         Self {
             dark: false,
-            bg: Color32::from_rgb(0xE6, 0xED, 0xF7),
-            bg_top: Color32::from_rgb(0xF4, 0xF8, 0xFD),
-            bg_bottom: rgb(0xE1EAF6),
-            glow_accent: rgba(ar, ag, ab, 84),
-            glow_secondary: rgba(0x6D, 0x7D, 0xFF, 62),
-            glow_tertiary: rgba(0x2C, 0xC4, 0xE0, 56),
-            sidebar: rgba(255, 255, 255, 138),
-            card: rgba(255, 255, 255, 158),
-            card_hover: rgba(15, 35, 62, 11),
-            elevated: rgba(255, 255, 255, 118),
-            popup: Color32::from_rgb(0xFF, 0xFF, 0xFF),
-            control: rgba(255, 255, 255, 146),
-            control_hover: rgba(255, 255, 255, 222),
-            border: rgba(18, 42, 74, 28),
-            border_strong: rgba(18, 42, 74, 58),
-            highlight: rgba(255, 255, 255, 235),
-            text: Color32::from_rgb(0x13, 0x20, 0x2E),
-            muted: Color32::from_rgb(0x52, 0x66, 0x7C),
-            faint: Color32::from_rgb(0x7E, 0x91, 0xA7),
+            bg: rgb(0xF2F5F9),
+            bg_top: rgb(0xF2F5F9),
+            bg_bottom: rgb(0xF2F5F9),
+            glow_accent: Color32::TRANSPARENT,
+            glow_secondary: Color32::TRANSPARENT,
+            glow_tertiary: Color32::TRANSPARENT,
+            sidebar: rgb(0xE9EFF6),
+            card: Color32::WHITE,
+            card_hover: rgb(0xF6F9FC),
+            elevated: rgb(0xF6F9FC),
+            popup: Color32::WHITE,
+            control: rgb(0xE9EFF6),
+            control_hover: rgb(0xDFE9F3),
+            border: rgb(0xDCE5EF),
+            border_strong: rgb(0xC3D2E2),
+            highlight: Color32::TRANSPARENT,
+            text: rgb(0x26374A),
+            muted: rgb(0x5F7186),
+            faint: rgb(0x8FA1B5),
             accent: accent_l,
-            on_accent: Color32::from_rgb(0xFF, 0xFF, 0xFF),
-            on_danger: Color32::from_rgb(0xFF, 0xFF, 0xFF),
-            track: rgba(18, 42, 74, 26),
-            grid: rgba(18, 42, 74, 20),
-            chart_bg: rgba(255, 255, 255, 112),
-            cpu: Color32::from_rgb(0x2B, 0x77, 0xE0),
-            mem: Color32::from_rgb(0x76, 0x57, 0xE6),
-            gpu: Color32::from_rgb(0x11, 0x9B, 0x67),
-            disk: Color32::from_rgb(0xD4, 0x82, 0x16),
-            net_up: Color32::from_rgb(0xDD, 0x4C, 0x6A),
-            net_down: Color32::from_rgb(0x0B, 0x99, 0xB8),
-            good: Color32::from_rgb(0x10, 0x9B, 0x67),
-            warn: Color32::from_rgb(0xC4, 0x84, 0x06),
-            danger: Color32::from_rgb(0xDD, 0x3C, 0x4C),
+            on_accent: Color32::WHITE,
+            on_danger: Color32::WHITE,
+            track: rgb(0xDCE5EF),
+            grid: rgb(0xE4EAF2),
+            chart_bg: Color32::WHITE,
+            surface_container: Color32::WHITE,
+            surface_container_high: Color32::WHITE,
+            surface_container_low: rgb(0xEDF2F7),
+            primary_container: mix(accent_l, Color32::WHITE, 0.85),
+            on_primary_container: mix(accent_l, Color32::BLACK, 0.35),
+            secondary_container: mix(accent_l, Color32::WHITE, 0.88),
+            on_secondary_container: mix(accent_l, Color32::BLACK, 0.35),
+            tertiary: rgb(0x3D9B8A),
+            outline_variant: rgb(0xDCE5EF),
+            error_container: rgb(0xFBEAEA),
+            on_error_container: rgb(0xA33A3A),
+            inverse_surface: rgb(0x26374A),
+            inverse_on_surface: rgb(0xF2F5F9),
+            scrim: Color32::from_black_alpha(140),
+            surface_bright: Color32::WHITE,
+            surface_dim: rgb(0xE2E9F1),
+            cpu: rgb(0x5B9BD5),
+            mem: rgb(0x9B8AF0),
+            gpu: rgb(0x4FB286),
+            disk: rgb(0xF0A868),
+            net_up: rgb(0xF08A8A),
+            net_down: rgb(0x3FB6C9),
+            good: rgb(0x3FA46A),
+            warn: rgb(0xE09A3C),
+            danger: rgb(0xE05D5D),
         }
     }
 
@@ -246,6 +309,85 @@ pub fn font_mono_medium(size: f32) -> FontId {
     FontId::new(size, named_family(&FAMILY_MONO_MEDIUM, "noto_mono_medium"))
 }
 
+// ---------------------------------------------------------------------------
+// Material Design 3 shape scale
+// ---------------------------------------------------------------------------
+
+/// M3 `corner.extraSmall` — chips and dividers.
+pub const RADIUS_XS: u8 = 4;
+/// M3 `corner.small` — navigation indicator pills and small tiles.
+pub const RADIUS_S: u8 = 8;
+/// M3 `corner.medium` — buttons, text fields, switches' containers.
+pub const RADIUS_M: u8 = 12;
+/// M3 `corner.large` — cards.
+pub const RADIUS_L: u8 = 16;
+/// M3 `corner.extraLarge` — dialogs and bottom sheets.
+pub const RADIUS_XL: u8 = 28;
+/// M3 `corner.full` — pills, buttons and meters (half of their height).
+pub fn radius_full(height: f32) -> CornerRadius {
+    CornerRadius::same((height * 0.5).round() as u8)
+}
+
+/// M3 state-layer overlay: `alpha` of `color` blended over `base`. Hover is
+/// 8% and pressed is 12% in Material 3.
+pub fn state_layer(base: Color32, color: Color32, alpha: f32) -> Color32 {
+    mix(base, color, alpha.clamp(0.0, 1.0))
+}
+
+// ---------------------------------------------------------------------------
+// Material Design 3 type scale
+// ---------------------------------------------------------------------------
+
+/// M3 `displaySmall` — hero numbers and page headlines.
+pub fn font_display_small(size: f32) -> FontId {
+    FontId::new(size, named_family(&FAMILY_SEMIBOLD, "noto_semibold"))
+}
+
+/// M3 `headlineSmall` — top app bar titles.
+pub fn font_headline_small(size: f32) -> FontId {
+    FontId::new(size, named_family(&FAMILY_SEMIBOLD, "noto_semibold"))
+}
+
+/// M3 `titleLarge` — section titles.
+pub fn font_title_large(size: f32) -> FontId {
+    FontId::new(size, named_family(&FAMILY_SEMIBOLD, "noto_semibold"))
+}
+
+/// M3 `titleMedium` — card headers.
+pub fn font_title_medium(size: f32) -> FontId {
+    FontId::new(size, named_family(&FAMILY_MEDIUM, "noto_medium"))
+}
+
+/// M3 `titleSmall` — list headers and emphasis.
+pub fn font_title_small(size: f32) -> FontId {
+    FontId::new(size, named_family(&FAMILY_MEDIUM, "noto_medium"))
+}
+
+/// M3 `bodyLarge` — primary reading text.
+pub fn font_body_large(size: f32) -> FontId {
+    FontId::new(size, FontFamily::Proportional)
+}
+
+/// M3 `bodyMedium` — secondary text and descriptions.
+pub fn font_body_medium(size: f32) -> FontId {
+    FontId::new(size, FontFamily::Proportional)
+}
+
+/// M3 `labelLarge` — buttons and navigation labels.
+pub fn font_label_large(size: f32) -> FontId {
+    FontId::new(size, named_family(&FAMILY_MEDIUM, "noto_medium"))
+}
+
+/// M3 `labelMedium` — chips, badges and meta text.
+pub fn font_label_medium(size: f32) -> FontId {
+    FontId::new(size, named_family(&FAMILY_MEDIUM, "noto_medium"))
+}
+
+/// M3 `labelSmall` — captions, section eyebrows and footers.
+pub fn font_label_small(size: f32) -> FontId {
+    FontId::new(size, named_family(&FAMILY_MEDIUM, "noto_medium"))
+}
+
 /// Bundle Noto Sans (regular, medium, semibold, bold) and Noto Sans Mono so
 /// text renders identically on every Windows install, with egui's built-in
 /// fonts kept as a last-resort fallback for emoji and exotic scripts.
@@ -333,114 +475,11 @@ pub fn install_fonts(ctx: &Context) {
 // Ambient glass backdrop
 // ---------------------------------------------------------------------------
 
-/// Paint the full-window ambient backdrop: a soft vertical gradient with a few
-/// large, organic, accent-tinted glow blobs. Pure tessellation (no textures),
-/// so it is crisp at any DPI and cheap enough to draw every frame.
+/// Paint the window background: one flat, calm surface colour. The soft
+/// design deliberately avoids gradients and glow blobs so every card and
+/// panel sits on an even, organized canvas.
 pub fn paint_backdrop(painter: &egui::Painter, rect: Rect, pal: &Palette) {
-    // Base gradient, interpolated over a small grid so it stays smooth.
-    let cols = 8;
-    let rows = 5;
-    let mut mesh = Mesh::default();
-    for j in 0..=rows {
-        let ty = j as f32 / rows as f32;
-        for i in 0..=cols {
-            let tx = i as f32 / cols as f32;
-            let pos = Pos2::new(
-                rect.left() + rect.width() * tx,
-                rect.top() + rect.height() * ty,
-            );
-            // Mostly vertical, with a slight diagonal bias.
-            let t = (ty * 0.86 + tx * 0.14).clamp(0.0, 1.0);
-            mesh.colored_vertex(pos, mix(pal.bg_top, pal.bg_bottom, t));
-        }
-    }
-    let stride = cols + 1;
-    for j in 0..rows {
-        for i in 0..cols {
-            let a = (j * stride + i) as u32;
-            let b = a + 1;
-            let c = a + stride as u32;
-            let d = c + 1;
-            mesh.add_triangle(a, b, c);
-            mesh.add_triangle(b, d, c);
-        }
-    }
-    painter.add(Shape::mesh(mesh));
-
-    let w = rect.width();
-    let h = rect.height();
-    let unit = w.min(h);
-    let blobs: [(f32, f32, f32, Color32, f32); 4] = [
-        // x, y, radius, colour, phase
-        (0.86, 0.02, unit * 0.60, pal.glow_accent, 0.4),
-        (0.08, 0.98, unit * 0.66, pal.glow_secondary, 2.1),
-        (0.52, 0.50, unit * 0.36, pal.glow_tertiary, 4.0),
-        (0.98, 0.86, unit * 0.38, pal.glow_accent, 5.3),
-    ];
-    for (fx, fy, radius, color, phase) in blobs {
-        paint_glow(
-            painter,
-            Pos2::new(rect.left() + w * fx, rect.top() + h * fy),
-            radius,
-            color,
-            phase,
-        );
-    }
-}
-
-fn paint_glow(painter: &egui::Painter, center: Pos2, radius: f32, color: Color32, phase: f32) {
-    let [r, g, b, a] = color.to_srgba_unmultiplied();
-    if a == 0 || radius < 8.0 {
-        return;
-    }
-    const RINGS: usize = 16;
-    const SEGS: usize = 28;
-    let mut mesh = Mesh::default();
-    mesh.colored_vertex(center, Color32::from_rgba_unmultiplied(r, g, b, a));
-    let mut ring_start = Vec::with_capacity(RINGS + 1);
-    for ring in 1..=RINGS {
-        ring_start.push(mesh.vertices.len() as u32);
-        let t = ring as f32 / RINGS as f32;
-        // Smooth radial falloff (steeper in the centre, long soft tail).
-        let falloff = (1.0 - t).powf(2.2) * (1.0 - t * 0.15);
-        let alpha = (a as f32 * falloff).round().clamp(0.0, 255.0) as u8;
-        let color = Color32::from_rgba_unmultiplied(r, g, b, alpha);
-        for s in 0..SEGS {
-            let ang = s as f32 / SEGS as f32 * std::f32::consts::TAU;
-            // Organic outline so the blobs do not read as perfect circles.
-            let wobble = 1.0
-                + 0.13 * (2.0 * ang + phase).sin()
-                + 0.07 * (3.0 * ang - phase * 1.7).sin()
-                + 0.04 * (5.0 * ang + phase * 0.6).cos();
-            let rad = radius * t * wobble;
-            mesh.colored_vertex(
-                Pos2::new(center.x + ang.cos() * rad, center.y + ang.sin() * rad),
-                color,
-            );
-        }
-    }
-    // Fan around the centre.
-    let first = ring_start[0];
-    for s in 0..SEGS {
-        let a = first + s as u32;
-        let b = first + ((s + 1) % SEGS) as u32;
-        mesh.add_triangle(0, a, b);
-    }
-    // Quads between rings.
-    for ring in 0..RINGS - 1 {
-        let inner = ring_start[ring];
-        let outer = ring_start[ring + 1];
-        for s in 0..SEGS {
-            let s1 = ((s + 1) % SEGS) as u32;
-            let a = inner + s as u32;
-            let b = inner + s1;
-            let c = outer + s as u32;
-            let d = outer + s1;
-            mesh.add_triangle(a, c, b);
-            mesh.add_triangle(b, c, d);
-        }
-    }
-    painter.add(Shape::mesh(mesh));
+    painter.rect_filled(rect, CornerRadius::ZERO, pal.bg);
 }
 
 /// Thin bright line hugging the top edge of a rounded glass surface.
@@ -470,10 +509,10 @@ fn base_visuals(pal: &Palette) -> Visuals {
     v.override_text_color = Some(pal.text);
     v.weak_text_color = Some(pal.muted);
     v.panel_fill = pal.bg;
-    v.window_fill = pal.popup;
-    v.window_stroke = Stroke::new(1.0, pal.border_strong);
-    v.window_corner_radius = CornerRadius::same(14);
-    v.menu_corner_radius = CornerRadius::same(12);
+    v.window_fill = pal.surface_container_high;
+    v.window_stroke = Stroke::new(1.0, pal.outline_variant);
+    v.window_corner_radius = CornerRadius::same(RADIUS_XL);
+    v.menu_corner_radius = CornerRadius::same(RADIUS_M);
     v.extreme_bg_color = pal.control;
     v.text_edit_bg_color = Some(pal.control);
     v.faint_bg_color = pal.card;
@@ -503,7 +542,8 @@ fn base_visuals(pal: &Palette) -> Visuals {
 
 fn visuals_for(pal: &Palette) -> Visuals {
     let mut v = base_visuals(pal);
-    let radius = CornerRadius::same(9);
+    // M3 corner.medium for all standard widgets.
+    let radius = CornerRadius::same(RADIUS_M);
     v.widgets = Widgets {
         noninteractive: WidgetVisuals {
             bg_fill: pal.card,
@@ -559,21 +599,25 @@ pub fn apply(ctx: &Context, mode: ThemeMode, accent: Accent, resolved: Theme) {
     let _ = resolved;
 
     ctx.all_styles_mut(|style| {
+        // Calm type scale: 20px headings, 13.5px body, 13px buttons,
+        // 11.5px captions.
         style.text_styles = [
-            (TextStyle::Heading, font_semibold(21.0)),
-            (TextStyle::Body, font_regular(13.5)),
-            (TextStyle::Button, font_medium(13.0)),
-            (TextStyle::Small, font_regular(11.5)),
+            (TextStyle::Heading, font_headline_small(20.0)),
+            (TextStyle::Body, font_body_large(13.5)),
+            (TextStyle::Button, font_label_large(13.0)),
+            (TextStyle::Small, font_label_small(11.5)),
             (TextStyle::Monospace, font_mono(12.5)),
         ]
         .into();
+        // One consistent spacing grid across the whole app: 8dp gaps,
+        // 20dp window margins, 16dp indent.
         style.spacing.item_spacing = egui::vec2(8.0, 8.0);
-        style.spacing.button_padding = egui::vec2(10.0, 6.0);
-        style.spacing.interact_size = egui::vec2(32.0, 28.0);
+        style.spacing.button_padding = egui::vec2(14.0, 8.0);
+        style.spacing.interact_size = egui::vec2(44.0, 36.0);
         style.spacing.indent = 16.0;
         style.spacing.combo_width = 168.0;
         style.spacing.menu_margin = Margin::same(6);
-        style.spacing.window_margin = Margin::same(14);
+        style.spacing.window_margin = Margin::same(20);
         style.spacing.tooltip_width = 420.0;
 
         style.visuals.window_highlight_topmost = false;

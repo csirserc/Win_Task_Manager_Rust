@@ -115,7 +115,7 @@ pub fn show(
 
 fn card(ui: &mut Ui, width: f32, pal: &Palette, add: impl FnOnce(&mut Ui)) {
     widgets::card(ui, pal, |ui| {
-        ui.set_width((width - 32.0).max(30.0));
+        ui.set_width((width - 40.0).max(30.0));
         add(ui);
     });
 }

@@ -136,7 +136,9 @@ fn run(opts: Options) -> Result<(), String> {
             .with_title(APP_NAME)
             .with_app_id("RustTaskManager")
             .with_inner_size([1380.0, 880.0])
-            .with_min_inner_size([1020.0, 660.0])
+            // 48dp navigation rows plus the licensing footer and status bar
+            // need a little more vertical room than before.
+            .with_min_inner_size([1020.0, 720.0])
             .with_icon(Arc::new(app_icon())),
         centered: true,
         persist_window: false,

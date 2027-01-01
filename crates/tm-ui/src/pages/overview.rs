@@ -2,8 +2,8 @@
 //! top processes and storage volumes.
 
 use eframe::egui::{
-    self, Align, Align2, Color32, CornerRadius, CursorIcon, FontFamily, FontId, Frame, Layout,
-    Margin, Pos2, Rect, Response, RichText, Sense, Stroke, Ui, Vec2,
+    self, Align, Align2, Color32, CornerRadius, CursorIcon, FontFamily, FontId, Layout, Pos2,
+    Rect, Response, RichText, Sense, Ui, Vec2,
 };
 use tm_core::units::*;
 use tm_core::{GlobalHistory, GlobalSample, ProcessInfo, SystemSnapshot};
@@ -22,6 +22,9 @@ struct Kpi {
     value: String,
     caption: &'static str,
     footer: [String; 2],
+    /// (up, down) rates for the Network card, rendered with painted arrows
+    /// instead of unicode glyphs.
+    net_rates: Option<(String, String)>,
 }
 
 pub fn show(
@@ -59,11 +62,11 @@ pub fn show(
                 kpi_card(ui, cell_w, &kpis[idx], pal);
             });
 
-            ui.add_space(4.0);
+            ui.add_space(widgets::SECTION_GAP);
 
             // ---- CPU activity chart + system card ------------------------
             let avail = ui.available_width();
-            let gap = 12.0;
+            let gap = widgets::SECTION_GAP;
             let left_w = ((avail - gap) * 0.60).floor().max(360.0);
             let right_w = (avail - gap - left_w).max(260.0);
             ui.horizontal_top(|ui| {
@@ -84,7 +87,7 @@ pub fn show(
                 );
             });
 
-            ui.add_space(2.0);
+            ui.add_space(widgets::SECTION_GAP);
 
             // ---- Top processes + storage --------------------------------
             let left_w = ((avail - gap) * 0.58).floor().max(360.0);
@@ -106,8 +109,6 @@ pub fn show(
                     },
                 );
             });
-
-            ui.add_space(6.0);
         });
 }
 
@@ -128,6 +129,7 @@ fn build_kpis(s: &SystemSnapshot, pal: &Palette) -> Vec<Kpi> {
             format!("{physical} cores · {logical} threads"),
             format!("{}", format_freq_mhz(s.cpu.current_mhz)),
         ],
+        net_rates: None,
     });
 
     // Memory
@@ -146,6 +148,7 @@ fn build_kpis(s: &SystemSnapshot, pal: &Palette) -> Vec<Kpi> {
             ),
             format!("{} available", format_bytes_compact(s.memory.available_bytes)),
         ],
+        net_rates: None,
     });
 
     // GPU
@@ -179,6 +182,7 @@ fn build_kpis(s: &SystemSnapshot, pal: &Palette) -> Vec<Kpi> {
                     format!("{} in use", format_bytes_compact(used))
                 },
             ],
+            net_rates: None,
         });
     } else {
         kpis.push(Kpi {
@@ -189,6 +193,7 @@ fn build_kpis(s: &SystemSnapshot, pal: &Palette) -> Vec<Kpi> {
             value: "—".to_owned(),
             caption: "unavailable",
             footer: ["No GPU counters".to_owned(), "exposed by Windows".to_owned()],
+            net_rates: None,
         });
     }
 
@@ -209,6 +214,7 @@ fn build_kpis(s: &SystemSnapshot, pal: &Palette) -> Vec<Kpi> {
                 ),
                 format!("{} disk{}", s.disk.devices.len(), if s.disk.devices.len() == 1 { "" } else { "s" }),
             ],
+            net_rates: None,
         });
     } else {
         kpis.push(Kpi {
@@ -219,6 +225,7 @@ fn build_kpis(s: &SystemSnapshot, pal: &Palette) -> Vec<Kpi> {
             value: "—".to_owned(),
             caption: "unavailable",
             footer: ["Disk counters".to_owned(), "not available".to_owned()],
+            net_rates: None,
         });
     }
 
@@ -242,17 +249,17 @@ fn build_kpis(s: &SystemSnapshot, pal: &Palette) -> Vec<Kpi> {
             value: format_bps_compact(total),
             caption: "throughput",
             footer: [
-                format!(
-                    "↑ {} · ↓ {}",
-                    format_bps_compact(s.network.up_bps),
-                    format_bps_compact(s.network.down_bps)
-                ),
+                "Up and down rates".to_owned(),
                 if link > 0 {
                     format!("of {} link", format_bps_compact(link as f64))
                 } else {
                     format!("{} adapter{}", s.network.adapters.len(), if s.network.adapters.len() == 1 { "" } else { "s" })
                 },
             ],
+            net_rates: Some((
+                format_bps_compact(s.network.up_bps),
+                format_bps_compact(s.network.down_bps),
+            )),
         });
     } else {
         kpis.push(Kpi {
@@ -263,6 +270,7 @@ fn build_kpis(s: &SystemSnapshot, pal: &Palette) -> Vec<Kpi> {
             value: "—".to_owned(),
             caption: "no adapter",
             footer: ["No active network".to_owned(), "adapter detected".to_owned()],
+            net_rates: None,
         });
     }
 
@@ -271,68 +279,104 @@ fn build_kpis(s: &SystemSnapshot, pal: &Palette) -> Vec<Kpi> {
 
 fn kpi_card(ui: &mut Ui, width: f32, kpi: &Kpi, pal: &Palette) {
     let fraction = if kpi.fraction.is_finite() { kpi.fraction.clamp(0.0, 1.0) } else { 0.0 };
-    Frame::NONE
-        .fill(pal.card)
-        .stroke(Stroke::new(1.0, pal.border))
-        .corner_radius(CornerRadius::same(widgets::CARD_RADIUS))
-        .inner_margin(Margin::same(14))
-        .show(ui, |ui| {
-            ui.set_width((width - 28.0).max(40.0));
-            ui.set_min_height(204.0);
-            ui.spacing_mut().item_spacing.y = 0.0;
+    widgets::card(ui, pal, |ui| {
+        ui.set_width((width - 40.0).max(40.0));
+        ui.set_min_height(232.0);
+        ui.spacing_mut().item_spacing.y = 0.0;
 
-            // Header
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = 8.0;
-                let (r, _) = ui.allocate_exact_size(Vec2::splat(26.0), Sense::hover());
-                ui.painter().rect_filled(r, CornerRadius::same(7), Palette::soft(kpi.color, 0.15));
-                paint_icon(
-                    ui.painter(),
-                    Rect::from_center_size(r.center(), Vec2::splat(15.0)),
-                    kpi.icon,
-                    kpi.color,
-                    1.15,
-                );
-                ui.label(RichText::new(kpi.label).size(13.5).color(pal.text));
-            });
-
-            // Gauge
-            ui.add_space(2.0);
-            let gauge_size = (ui.available_width() * 0.70).clamp(96.0, 132.0);
-            ui.allocate_ui_with_layout(
-                Vec2::new(ui.available_width(), gauge_size),
-                Layout::top_down(Align::Center),
-                |ui| {
-                    widgets::radial_gauge(
-                        ui,
-                        gauge_size,
-                        fraction,
-                        kpi.color,
-                        &kpi.value,
-                        Some(kpi.caption),
-                        pal,
-                    );
-                },
+        // Header: soft pastel icon tile + label.
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 10.0;
+            let (r, _) = ui.allocate_exact_size(Vec2::splat(30.0), Sense::hover());
+            ui.painter().rect_filled(r, CornerRadius::same(9), Palette::soft(kpi.color, 0.14));
+            paint_icon(
+                ui.painter(),
+                Rect::from_center_size(r.center(), Vec2::splat(17.0)),
+                kpi.icon,
+                kpi.color,
+                1.15,
             );
+            ui.label(
+                RichText::new(kpi.label)
+                    .font(crate::theme::font_title_small(14.0))
+                    .color(pal.text),
+            );
+        });
 
-            // Footer
-            ui.add_space(2.0);
+        // Gauge, centred, with room to breathe.
+        ui.add_space(6.0);
+        let gauge_size = (ui.available_width() * 0.72).clamp(104.0, 128.0);
+        ui.allocate_ui_with_layout(
+            Vec2::new(ui.available_width(), gauge_size),
+            Layout::top_down(Align::Center),
+            |ui| {
+                widgets::radial_gauge(
+                    ui,
+                    gauge_size,
+                    fraction,
+                    kpi.color,
+                    &kpi.value,
+                    Some(kpi.caption),
+                    pal,
+                );
+            },
+        );
+
+        // Footer: two centred lines; the Network card shows painted
+        // up/down arrows with the rates instead of glyph text.
+        ui.add_space(8.0);
+        if let Some((up, down)) = &kpi.net_rates {
+            ui.vertical_centered(|ui| {
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 6.0;
+                    let (r, _) = ui.allocate_exact_size(Vec2::splat(14.0), Sense::hover());
+                    paint_icon(
+                        ui.painter(),
+                        Rect::from_center_size(r.center(), Vec2::splat(12.0)),
+                        Icon::ArrowUp,
+                        pal.net_up,
+                        1.15,
+                    );
+                    ui.label(RichText::new(up).size(12.0).color(pal.text));
+                    ui.label(RichText::new("·").size(12.0).color(pal.faint));
+                    let (r, _) = ui.allocate_exact_size(Vec2::splat(14.0), Sense::hover());
+                    paint_icon(
+                        ui.painter(),
+                        Rect::from_center_size(r.center(), Vec2::splat(12.0)),
+                        Icon::ArrowDown,
+                        pal.net_down,
+                        1.15,
+                    );
+                    ui.label(RichText::new(down).size(12.0).color(pal.text));
+                });
+                ui.label(
+                    RichText::new(&kpi.footer[1])
+                        .font(crate::theme::font_body_medium(11.5))
+                        .color(pal.muted),
+                );
+            });
+        } else {
             ui.vertical_centered(|ui| {
                 ui.spacing_mut().item_spacing.y = 2.0;
                 ui.add(
-                    egui::Label::new(RichText::new(&kpi.footer[0]).size(11.5).color(pal.text))
+                    egui::Label::new(RichText::new(&kpi.footer[0]).size(12.0).color(pal.text))
                         .truncate()
                         .wrap_mode(egui::TextWrapMode::Truncate),
                 )
                 .on_hover_text(&kpi.footer[0]);
                 ui.add(
-                    egui::Label::new(RichText::new(&kpi.footer[1]).size(11.0).color(pal.muted))
-                        .truncate()
-                        .wrap_mode(egui::TextWrapMode::Truncate),
+                    egui::Label::new(
+                        RichText::new(&kpi.footer[1])
+                            .font(crate::theme::font_body_medium(11.5))
+                            .color(pal.muted),
+                    )
+                    .truncate()
+                    .wrap_mode(egui::TextWrapMode::Truncate),
                 )
                 .on_hover_text(&kpi.footer[1]);
             });
-        });
+        }
+    });
 }
 
 fn activity_card(
@@ -344,7 +388,7 @@ fn activity_card(
     history: &GlobalHistory,
 ) {
     widgets::card(ui, pal, |ui| {
-        ui.set_width((width - 32.0).max(40.0));
+        ui.set_width((width - 40.0).max(40.0));
         let mut range = app.overview_range_secs;
         widgets::card_header(
             ui,
@@ -395,7 +439,7 @@ fn mini_metric(ui: &mut Ui, pal: &Palette, label: &str, value: &str, color: Colo
 
 fn system_card(ui: &mut Ui, width: f32, pal: &Palette, s: &SystemSnapshot) {
     widgets::card(ui, pal, |ui| {
-        ui.set_width((width - 32.0).max(40.0));
+        ui.set_width((width - 40.0).max(40.0));
         widgets::card_header(ui, "System", Some("Device and operating system"), pal, |_ui| {});
         ui.add_space(8.0);
         ui.spacing_mut().item_spacing.y = 5.0;
@@ -436,7 +480,7 @@ fn top_processes_card(
     snap: &SystemSnapshot,
 ) {
     widgets::card(ui, pal, |ui| {
-        ui.set_width((width - 32.0).max(40.0));
+        ui.set_width((width - 40.0).max(40.0));
         let mut open = false;
         widgets::card_header(
             ui,
@@ -538,7 +582,7 @@ fn top_process_row(ui: &mut Ui, p: &ProcessInfo, pal: &Palette) -> Response {
 
 fn storage_card(ui: &mut Ui, width: f32, pal: &Palette, snap: &SystemSnapshot) {
     widgets::card(ui, pal, |ui| {
-        ui.set_width((width - 32.0).max(40.0));
+        ui.set_width((width - 40.0).max(40.0));
         let count = snap.disk.volumes.len();
         widgets::card_header(
             ui,

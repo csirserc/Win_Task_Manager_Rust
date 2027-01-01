@@ -6,6 +6,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **CSIR-SERC licensing footer**: a persistent ownership block pinned to the
+  bottom of the navigation drawer and a status strip under the content area
+  showing the product version, `© 2026 CSIR-SERC. All rights reserved.` and a
+  clickable **EULA** link on every page. A dedicated **License & ownership**
+  section in Settings → About carries the owner, license classification and a
+  filled EULA button. All licensing copy now lives in one `license` module.
+
+### Changed
+
+- **Soft-surface redesign**: the floating glass sidebar and ambient glow
+  backdrop are replaced by a flat, calm layout — a solid navigation panel,
+  white cards on a soft paper canvas, pastel data series and one consistent
+  24/16/20 dp spacing grid. The sidebar footer is anchored with a bottom-up
+  layout whose blocks are painter-drawn, so the live status, account card
+  and licensing block can never overlap or render out of order. Buttons,
+  segmented controls, switches, dialogs and toasts all follow the same soft
+  shapes (10–16 dp radii, muted tints, gentle shadows). The Network KPI now
+  draws painted up/down arrows instead of unicode glyphs that rendered as
+  boxes, and KPI cards share one fixed height and padding.
+
+- **Material Design 3 interface**: the palette now exposes M3 colour roles
+  (`primaryContainer`, `secondaryContainer`, `surfaceContainer`, `outlineVariant`,
+  `errorContainer`, `inverseSurface`, `scrim`…), the M3 type scale and shape
+  scale (4 / 8 / 12 / 16 / 28 dp + full pills), 48 dp touch targets and M3
+  state layers. Navigation became a drawer with indicator pills, buttons are
+  full-rounded filled / tonal / outlined / text styles, segmented controls are
+  joined M3 segmented buttons, switches use the M3 52×32 track with a growing
+  check thumb, dialogs use the 28 dp extra-large radius and toasts are M3
+  snackbars. Minimum window height raised to `1020 × 720` for the taller chrome.
+
 ### Fixed
 
 - **Sidebar layout**: the brand, section captions, navigation icons, labels,

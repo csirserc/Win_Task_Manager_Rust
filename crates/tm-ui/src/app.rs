@@ -17,6 +17,7 @@ use tm_core::{
 
 use crate::icons::{Icon, paint_icon};
 use crate::ipc::{AppCommand, AppEvent};
+use crate::license;
 use crate::pages;
 use crate::settings::{Accent, Settings, ThemeMode};
 use crate::theme::{self, Palette, mix};
@@ -520,63 +521,38 @@ impl TaskManagerApp {
     // -----------------------------------------------------------------------
 
     fn sidebar(&mut self, ui: &mut Ui, pal: &Palette) {
-        // Floating frosted-glass slab inset from the window edge. The painted
-        // slab and the content laid out on top of it share the same geometry:
-        // everything sits `SIDEBAR_PAD` inside the slab on every side.
+        // Flat full-height navigation panel. One vertical layout: brand and
+        // navigation flow top-down, then a bottom-up footer (live status,
+        // account card, licensing) is anchored to the panel's bottom edge.
+        // Because the footer is laid out from the bottom, the two regions
+        // can never collide at any window height.
         let panel_rect = ui.max_rect();
-        let slab = panel_rect.shrink2(Vec2::splat(SIDEBAR_SLAB_INSET));
-        let slab_radius = CornerRadius::same(22);
         let painter = ui.painter();
-        let shadow = Shadow {
-            offset: [0, 10],
-            blur: 30,
-            spread: 0,
-            color: pal.shadow(if pal.dark { 76 } else { 28 }),
-        };
-        painter.add(shadow.as_shape(slab, slab_radius));
-        painter.rect_filled(slab, slab_radius, pal.sidebar);
-        painter.rect_stroke(
-            slab,
-            slab_radius,
+        painter.rect_filled(panel_rect, CornerRadius::ZERO, pal.sidebar);
+        painter.line_segment(
+            [
+                Pos2::new(panel_rect.right() - 0.5, panel_rect.top()),
+                Pos2::new(panel_rect.right() - 0.5, panel_rect.bottom()),
+            ],
             Stroke::new(1.0, pal.border),
-            StrokeKind::Inside,
         );
-        theme::paint_top_highlight(painter, slab, 22.0, pal.highlight);
 
         let elevated = self
             .snapshot
             .as_ref()
             .map(|s| s.identity.is_elevated)
             .unwrap_or(false);
-        let inset = (SIDEBAR_SLAB_INSET + SIDEBAR_PAD) as i8;
 
-        // Footer first: a frameless nested bottom panel measures its own height
-        // and pins the live row + account card to the bottom of the slab, so
-        // the navigation above can never collide with it or be pushed out,
-        // whatever the window height or text wrapping.
-        egui::Panel::bottom("sidebar_footer")
-            .resizable(false)
-            .show_separator_line(false)
-            .frame(Frame::NONE.inner_margin(Margin {
-                left: inset,
-                right: inset,
-                top: 2,
-                bottom: inset,
-            }))
-            .show(ui, |ui| {
-                self.sidebar_status(ui, pal, elevated);
-            });
-
-        // Brand and navigation fill the remaining top part of the slab.
         Frame::NONE
             .inner_margin(Margin {
-                left: inset,
-                right: inset,
-                top: inset,
-                bottom: 8,
+                left: 16,
+                right: 16,
+                top: 18,
+                bottom: 16,
             })
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
+                ui.spacing_mut().item_spacing.y = 0.0;
 
                 // Brand
                 ui.horizontal(|ui| {
@@ -587,48 +563,62 @@ impl TaskManagerApp {
                         ui.spacing_mut().item_spacing.y = 1.0;
                         ui.label(
                             RichText::new("Rust Task Manager")
-                                .font(theme::font_semibold(14.0))
+                                .font(theme::font_title_small(14.5))
                                 .color(pal.text),
                         );
-                        ui.label(RichText::new("Native Windows monitor").size(10.5).color(pal.faint));
+                        ui.label(
+                            RichText::new("Native Windows monitor")
+                                .font(theme::font_label_small(11.0))
+                                .color(pal.faint),
+                        );
                     });
                 });
-                ui.add_space(12.0);
+                ui.add_space(18.0);
 
                 let process_count = self.snapshot.as_ref().map(|s| s.processes.len());
                 let running_services = self.services.ready().map(|l| {
                     l.iter().filter(|s| s.state == ServiceState::Running).count()
                 });
 
-                ui.scope(|ui| {
-                    ui.spacing_mut().item_spacing = Vec2::new(6.0, 2.0);
-                    nav_section_label(ui, "MONITOR", pal);
-                    if nav_item(ui, "Overview", Icon::Overview, self.page == Page::Overview, None, pal).clicked() {
-                        self.set_page(Page::Overview);
-                    }
-                    let count_label = process_count.map(|n| n.to_string());
-                    if nav_item(ui, "Processes", Icon::Processes, self.page == Page::Processes, count_label, pal).clicked() {
-                        self.set_page(Page::Processes);
-                    }
-                    if nav_item(ui, "Performance", Icon::Performance, self.page == Page::Performance, None, pal).clicked() {
-                        self.set_page(Page::Performance);
-                    }
-                    ui.add_space(6.0);
-                    nav_section_label(ui, "SYSTEM", pal);
-                    if nav_item(ui, "Services", Icon::Services, self.page == Page::Services, running_services.map(|n| n.to_string()), pal).clicked() {
-                        self.set_page(Page::Services);
-                    }
-                    if nav_item(ui, "Startup apps", Icon::Startup, self.page == Page::Startup, None, pal).clicked() {
-                        self.set_page(Page::Startup);
-                    }
-                    if nav_item(ui, "Users", Icon::Users, self.page == Page::Users, None, pal).clicked() {
-                        self.set_page(Page::Users);
-                    }
-                    ui.add_space(6.0);
-                    nav_section_label(ui, "PREFERENCES", pal);
-                    if nav_item(ui, "Settings", Icon::Settings, self.page == Page::Settings, None, pal).clicked() {
-                        self.set_page(Page::Settings);
-                    }
+                nav_section_label(ui, "MONITOR", pal);
+                if nav_item(ui, "Overview", Icon::Overview, self.page == Page::Overview, None, pal).clicked() {
+                    self.set_page(Page::Overview);
+                }
+                let count_label = process_count.map(|n| n.to_string());
+                if nav_item(ui, "Processes", Icon::Processes, self.page == Page::Processes, count_label, pal).clicked() {
+                    self.set_page(Page::Processes);
+                }
+                if nav_item(ui, "Performance", Icon::Performance, self.page == Page::Performance, None, pal).clicked() {
+                    self.set_page(Page::Performance);
+                }
+                ui.add_space(12.0);
+                nav_section_label(ui, "SYSTEM", pal);
+                if nav_item(ui, "Services", Icon::Services, self.page == Page::Services, running_services.map(|n| n.to_string()), pal).clicked() {
+                    self.set_page(Page::Services);
+                }
+                if nav_item(ui, "Startup apps", Icon::Startup, self.page == Page::Startup, None, pal).clicked() {
+                    self.set_page(Page::Startup);
+                }
+                if nav_item(ui, "Users", Icon::Users, self.page == Page::Users, None, pal).clicked() {
+                    self.set_page(Page::Users);
+                }
+                ui.add_space(12.0);
+                nav_section_label(ui, "PREFERENCES", pal);
+                if nav_item(ui, "Settings", Icon::Settings, self.page == Page::Settings, None, pal).clicked() {
+                    self.set_page(Page::Settings);
+                }
+
+                // Footer, anchored to the bottom edge. The outer layout is
+                // bottom-up so the licensing block always sits at the very
+                // bottom; each block is drawn inside a Frame, which always
+                // lays its content out top-down in reading order.
+                ui.with_layout(Layout::bottom_up(Align::Min), |ui| {
+                    ui.spacing_mut().item_spacing.y = 0.0;
+                    license::drawer_footer(ui, pal);
+                    ui.add_space(10.0);
+                    self.sidebar_account(ui, pal, elevated);
+                    ui.add_space(10.0);
+                    self.sidebar_status_row(ui, pal);
                 });
             });
     }
@@ -642,8 +632,8 @@ impl TaskManagerApp {
         }
     }
 
-    fn sidebar_status(&mut self, ui: &mut Ui, pal: &Palette, elevated: bool) {
-        // Live status row
+    /// Live sampling indicator row at the top of the sidebar footer.
+    fn sidebar_status_row(&self, ui: &mut Ui, pal: &Palette) {
         let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 24.0), Sense::hover());
         let live = self.snapshot.is_some();
         let dot_color = if live { pal.good } else { pal.warn };
@@ -663,7 +653,7 @@ impl TaskManagerApp {
             Pos2::new(rect.left() + 18.0, rect.center().y),
             Align2::LEFT_CENTER,
             if live { "Live sampling" } else { "Starting collectors" },
-            theme::font_medium(11.5),
+            theme::font_label_medium(11.5),
             pal.muted,
         );
         painter.text(
@@ -673,63 +663,119 @@ impl TaskManagerApp {
             FontId::new(11.0, FontFamily::Monospace),
             pal.faint,
         );
-        ui.add_space(6.0);
+    }
 
-        if elevated {
-            Frame::NONE
-                .fill(pal.elevated)
-                .stroke(Stroke::new(1.0, Palette::soft(pal.good, 0.35)))
-                .corner_radius(CornerRadius::same(11))
-                .inner_margin(Margin::same(10))
-                .show(ui, |ui| {
-                    ui.set_width(ui.available_width());
-                    ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing.x = 8.0;
-                        let (icon_rect, _) = ui.allocate_exact_size(Vec2::splat(18.0), Sense::hover());
-                        paint_icon(ui.painter(), icon_rect, Icon::ShieldCheck, pal.good, 1.1);
-                        ui.vertical(|ui| {
-                            ui.spacing_mut().item_spacing.y = 0.0;
-                            ui.label(RichText::new("Administrator").font(theme::font_medium(12.5)).color(pal.text));
-                            ui.label(RichText::new("Elevated session").size(10.5).color(pal.muted));
-                        });
-                    });
-                });
+    /// Account/elevation card in the sidebar footer. Drawn as one
+    /// fixed-height painter block so it renders identically regardless of
+    /// the parent layout direction (the footer is laid out bottom-up).
+    fn sidebar_account(&mut self, ui: &mut Ui, pal: &Palette, elevated: bool) {
+        let width = ui.available_width();
+        let painter = ui.painter().clone();
+        let inner_w = (width - 24.0).max(40.0);
+        // Measure the wrapped description so the block height is exact.
+        let desc_galley = if elevated {
+            None
         } else {
-            Frame::NONE
-                .fill(pal.elevated)
-                .stroke(Stroke::new(1.0, pal.border))
-                .corner_radius(CornerRadius::same(11))
-                .inner_margin(Margin::same(10))
-                .show(ui, |ui| {
-                    ui.set_width(ui.available_width());
-                    ui.spacing_mut().item_spacing.y = 5.0;
-                    ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing.x = 8.0;
-                        let (icon_rect, _) = ui.allocate_exact_size(Vec2::splat(18.0), Sense::hover());
-                        paint_icon(ui.painter(), icon_rect, Icon::Shield, pal.muted, 1.1);
-                        ui.label(RichText::new("Standard user").font(theme::font_medium(12.5)).color(pal.text));
-                    });
-                    ui.add(
-                        Label::new(
-                            RichText::new("Some actions need administrator rights.")
-                                .size(11.0)
-                                .color(pal.muted),
-                        )
-                        .wrap(),
-                    );
-                    if widgets::button_ex(
-                        ui,
-                        "Run as administrator",
-                        Some(Icon::Power),
-                        ButtonKind::Secondary,
-                        pal,
-                        true,
-                    )
-                    .clicked()
-                    {
-                        self.send(AppCommand::RelaunchElevated);
-                    }
-                });
+            Some(painter.layout(
+                "Some actions need administrator rights.".to_owned(),
+                theme::font_body_medium(11.5),
+                pal.muted,
+                inner_w,
+            ))
+        };
+        let desc_h = desc_galley.as_ref().map(|g| g.size().y).unwrap_or(0.0);
+        let height = if elevated {
+            12.0 + 20.0 + 15.0 + 12.0
+        } else {
+            12.0 + 20.0 + 6.0 + desc_h + 6.0 + 36.0 + 12.0
+        };
+        let (rect, _) = ui.allocate_exact_size(Vec2::new(width, height), Sense::hover());
+        if !ui.is_rect_visible(rect) {
+            return;
+        }
+        painter.rect_filled(rect, CornerRadius::same(12), pal.elevated);
+        painter.rect_stroke(
+            rect,
+            CornerRadius::same(12),
+            Stroke::new(1.0, pal.border),
+            StrokeKind::Inside,
+        );
+        let x0 = rect.left() + 12.0;
+        let header_y = rect.top() + 12.0;
+        let (icon, icon_color, title) = if elevated {
+            (Icon::ShieldCheck, pal.good, "Administrator")
+        } else {
+            (Icon::Shield, pal.muted, "Standard user")
+        };
+        paint_icon(
+            &painter,
+            Rect::from_min_size(Pos2::new(x0, header_y), Vec2::splat(20.0)),
+            icon,
+            icon_color,
+            1.1,
+        );
+        painter.text(
+            Pos2::new(x0 + 30.0, header_y + 10.0),
+            Align2::LEFT_CENTER,
+            title,
+            theme::font_label_large(13.0),
+            pal.text,
+        );
+        if elevated {
+            painter.text(
+                Pos2::new(x0 + 30.0, header_y + 25.0),
+                Align2::LEFT_CENTER,
+                "Elevated session",
+                theme::font_label_small(11.0),
+                pal.muted,
+            );
+        } else if let Some(galley) = desc_galley {
+            painter.galley(
+                Pos2::new(x0, header_y + 20.0 + 6.0),
+                galley,
+                pal.muted,
+            );
+            // Button, full card width, at the bottom of the block.
+            let btn_rect = Rect::from_min_size(
+                Pos2::new(x0, rect.bottom() - 12.0 - 36.0),
+                Vec2::new(inner_w, 36.0),
+            );
+            let resp = ui.interact(btn_rect, ui.scope_id().with("elevate_btn"), Sense::click());
+            if resp.hovered() {
+                ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+            }
+            let bg = if resp.hovered() {
+                pal.control_hover
+            } else {
+                pal.control
+            };
+            painter.rect_filled(btn_rect, CornerRadius::same(10), bg);
+            painter.rect_stroke(
+                btn_rect,
+                CornerRadius::same(10),
+                Stroke::new(1.0, pal.border),
+                StrokeKind::Inside,
+            );
+            paint_icon(
+                &painter,
+                Rect::from_center_size(
+                    Pos2::new(btn_rect.left() + 16.0, btn_rect.center().y),
+                    Vec2::splat(16.0),
+                ),
+                Icon::Power,
+                pal.text,
+                1.1,
+            );
+            painter.text(
+                Pos2::new(btn_rect.left() + 30.0, btn_rect.center().y),
+                Align2::LEFT_CENTER,
+                "Run as administrator",
+                theme::font_label_large(13.0),
+                pal.text,
+            );
+            if resp.clicked() {
+                self.send(AppCommand::RelaunchElevated);
+            }
         }
     }
 
@@ -830,10 +876,14 @@ impl TaskManagerApp {
                 ui.spacing_mut().item_spacing.y = 1.0;
                 ui.label(
                     RichText::new(title)
-                        .font(theme::font_semibold(22.0))
+                        .font(theme::font_headline_small(20.0))
                         .color(pal.text),
                 );
-                ui.label(RichText::new(subtitle).size(12.0).color(pal.muted));
+                ui.label(
+                    RichText::new(subtitle)
+                        .font(theme::font_body_medium(12.0))
+                        .color(pal.muted),
+                );
             });
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 live_pill(
@@ -844,6 +894,23 @@ impl TaskManagerApp {
                     self.snap_pulse(),
                 );
             });
+        });
+    }
+
+    /// Bottom status strip pinned under the content area: product version on
+    /// the left, CSIR-SERC ownership and the EULA link on the right. Always
+    /// visible, on every page.
+    fn status_bar(&mut self, ui: &mut Ui, pal: &Palette) {
+        let rect = ui.max_rect();
+        let painter = ui.painter();
+        painter.rect_filled(rect, CornerRadius::ZERO, pal.surface_container_low);
+        painter.line_segment(
+            [Pos2::new(rect.left(), rect.top() + 0.5), Pos2::new(rect.right(), rect.top() + 0.5)],
+            Stroke::new(1.0, pal.border),
+        );
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 8.0;
+            license::status_strip(ui, pal);
         });
     }
 
@@ -923,7 +990,7 @@ impl TaskManagerApp {
                 )
             };
             let modal = egui::Modal::new(Id::unique("end_task_modal"))
-                .backdrop_color(Color32::from_black_alpha(150))
+                .backdrop_color(pal.scrim)
                 .frame(modal_frame(pal))
                 .show(ctx, |ui| {
                     ui.set_width(440.0);
@@ -982,7 +1049,7 @@ impl TaskManagerApp {
             let mut apply = false;
             let mut cancel = false;
             let modal = egui::Modal::new(Id::unique("affinity_modal"))
-                .backdrop_color(Color32::from_black_alpha(150))
+                .backdrop_color(pal.scrim)
                 .frame(modal_frame(pal))
                 .show(ctx, |ui| {
                     ui.set_width(500.0);
@@ -1085,7 +1152,7 @@ impl TaskManagerApp {
             let mut copy_path: Option<String> = None;
             let mut copy_cmd: Option<String> = None;
             let modal = egui::Modal::new(Id::unique("properties_modal"))
-                .backdrop_color(Color32::from_black_alpha(150))
+                .backdrop_color(pal.scrim)
                 .frame(modal_frame(pal))
                 .show(ctx, |ui| {
                     ui.set_width(560.0);
@@ -1319,21 +1386,33 @@ impl eframe::App for TaskManagerApp {
         let top_frame = Frame::NONE.inner_margin(Margin {
             left: 24,
             right: 24,
-            top: 12,
-            bottom: 8,
+            top: 14,
+            bottom: 10,
         });
         egui::Panel::top("topbar")
-            .exact_size(72.0)
+            .exact_size(64.0)
             .resizable(false)
             .show_separator_line(false)
             .frame(top_frame)
             .show(ui, |ui| self.topbar(ui, &pal));
 
+        egui::Panel::bottom("status_bar")
+            .exact_size(32.0)
+            .resizable(false)
+            .show_separator_line(false)
+            .frame(Frame::NONE.inner_margin(Margin {
+                left: 16,
+                right: 16,
+                top: 0,
+                bottom: 0,
+            }))
+            .show(ui, |ui| self.status_bar(ui, &pal));
+
         let central_frame = Frame::NONE.inner_margin(Margin {
             left: 24,
             right: 24,
-            top: 6,
-            bottom: 14,
+            top: 4,
+            bottom: 16,
         });
         egui::CentralPanel::no_frame()
             .frame(central_frame)
@@ -1350,20 +1429,16 @@ impl eframe::App for TaskManagerApp {
 // Free helpers used by the root layout
 // ---------------------------------------------------------------------------
 
-/// Total width of the left navigation panel (including the floating slab inset).
-const SIDEBAR_WIDTH: f32 = 240.0;
-/// Gap between the window edge and the floating sidebar slab.
-const SIDEBAR_SLAB_INSET: f32 = 10.0;
-/// Padding between the slab edge and the sidebar content on every side.
-const SIDEBAR_PAD: f32 = 16.0;
+/// Width of the left navigation panel.
+const SIDEBAR_WIDTH: f32 = 248.0;
 
 fn paint_logo(painter: &egui::Painter, rect: Rect, pal: &Palette) {
     let r = CornerRadius::same(10);
-    painter.rect_filled(rect, r, Palette::soft(pal.accent, 0.16));
+    painter.rect_filled(rect, r, pal.primary_container);
     painter.rect_stroke(
         rect,
         r,
-        Stroke::new(1.0, Palette::soft(pal.accent, 0.45)),
+        Stroke::new(1.0, Palette::soft(pal.accent, 0.35)),
         StrokeKind::Inside,
     );
     // Gauge arc
@@ -1379,26 +1454,29 @@ fn paint_logo(painter: &egui::Painter, rect: Rect, pal: &Palette) {
     painter.circle_filled(Pos2::new(center.x, center.y + 1.0), 2.4, pal.accent);
 }
 
-/// Section caption aligned with the left edge of the nav icons.
+/// Section caption aligned with the nav icons.
 fn nav_section_label(ui: &mut Ui, text: &str, pal: &Palette) {
-    ui.add_space(4.0);
+    ui.add_space(10.0);
     ui.horizontal(|ui| {
         ui.add_space(NAV_ICON_LEFT);
-        ui.label(RichText::new(text).size(10.0).color(pal.faint));
+        ui.label(
+            RichText::new(text)
+                .font(theme::font_label_small(11.0))
+                .color(pal.faint),
+        );
     });
-    ui.add_space(2.0);
+    ui.add_space(6.0);
 }
 
 /// Left inset of the nav icons (and section captions) inside a nav row.
-const NAV_ICON_LEFT: f32 = 9.0;
-/// Centre of the nav icons inside a nav row.
-const NAV_ICON_CENTER: f32 = NAV_ICON_LEFT + 8.5;
+const NAV_ICON_LEFT: f32 = 12.0;
 /// Left edge of the nav labels inside a nav row.
-const NAV_LABEL_LEFT: f32 = 35.0;
-/// Height of a single navigation row. Kept compact enough that the full list
-/// still fits between the brand and the footer at the minimum window height.
-const NAV_ROW_HEIGHT: f32 = 34.0;
+const NAV_LABEL_LEFT: f32 = 44.0;
+/// Height of a single navigation row.
+const NAV_ROW_HEIGHT: f32 = 44.0;
 
+/// Flat navigation row: icon + label on a plain row; the active page gets a
+/// soft accent-tinted background and accent-coloured icon and label.
 fn nav_item(
     ui: &mut Ui,
     label: &str,
@@ -1413,52 +1491,52 @@ fn nav_item(
         return resp;
     }
     let hovered = resp.hovered();
+    let pressed = resp.is_pointer_button_down_on();
     if hovered {
         ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
     }
     let hover_t = ui
         .ctx()
-        .animate_bool_responsive(resp.id.with("nav_hover"), hovered && !active);
+        .animate_bool_responsive(resp.id.with("nav_hover"), hovered);
     let active_t = ui.ctx().animate_bool_responsive(resp.id.with("nav_active"), active);
     let painter = ui.painter();
-    if hover_t > 0.001 {
-        painter.rect_filled(rect, CornerRadius::same(11), Palette::soft(pal.control_hover, 0.55 * hover_t));
-    }
+    // Soft accent tint when active, gentle state layer on hover/press.
     if active_t > 0.001 {
         painter.rect_filled(
             rect,
-            CornerRadius::same(11),
-            Palette::soft(pal.accent, 0.17 * active_t),
+            CornerRadius::same(10),
+            mix(pal.sidebar, pal.primary_container, active_t),
         );
-        painter.rect_stroke(
-            rect,
-            CornerRadius::same(11),
-            Stroke::new(1.0, Palette::soft(pal.accent, 0.34 * active_t)),
-            StrokeKind::Inside,
-        );
-        let bar = Rect::from_center_size(
-            Pos2::new(rect.left() + 1.5, rect.center().y),
-            Vec2::new(3.0, 17.0),
-        );
-        painter.rect_filled(bar, CornerRadius::same(2), Palette::soft(pal.accent, active_t));
     }
-    let idle_fg = mix(pal.muted, pal.text, hover_t.max(active_t * 0.85));
-    let fg = mix(idle_fg, mix(pal.text, pal.accent, 0.75), active_t * (1.0 - hover_t * 0.6));
+    let layer_alpha = if pressed { 0.10 } else { 0.06 * hover_t };
+    if layer_alpha > 0.001 {
+        painter.rect_filled(
+            rect,
+            CornerRadius::same(10),
+            Palette::soft(pal.text, layer_alpha),
+        );
+    }
+    let icon_fg = mix(pal.muted, pal.accent, active_t);
     let icon_rect = Rect::from_center_size(
-        Pos2::new(rect.left() + NAV_ICON_CENTER, rect.center().y),
-        Vec2::splat(17.0),
+        Pos2::new(rect.left() + NAV_ICON_LEFT + 9.0, rect.center().y),
+        Vec2::splat(19.0),
     );
-    paint_icon(painter, icon_rect, icon, fg, 1.12);
+    paint_icon(painter, icon_rect, icon, icon_fg, 1.12);
+    let label_font = if active {
+        theme::font_label_large(13.5)
+    } else {
+        FontId::new(13.5, FontFamily::Proportional)
+    };
     painter.text(
         Pos2::new(rect.left() + NAV_LABEL_LEFT, rect.center().y),
         Align2::LEFT_CENTER,
         label,
-        FontId::new(13.5, theme::font_medium(13.5).family),
-        fg,
+        label_font,
+        mix(pal.muted, pal.text, active_t.max(hover_t * 0.6)),
     );
     if let Some(extra) = trailing {
         painter.text(
-            Pos2::new(rect.right() - 10.0, rect.center().y),
+            Pos2::new(rect.right() - 12.0, rect.center().y),
             Align2::RIGHT_CENTER,
             extra,
             FontId::new(11.0, FontFamily::Monospace),
@@ -1469,8 +1547,8 @@ fn nav_item(
 }
 
 pub fn live_pill(ui: &mut Ui, pal: &Palette, live: bool, interval_ms: u64, pulse: f32) {
-    let (rect, _) = ui.allocate_exact_size(Vec2::new(112.0, 28.0), Sense::hover());
-    let r = CornerRadius::same(14);
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(104.0, 28.0), Sense::hover());
+    let r = CornerRadius::same(10);
     let painter = ui.painter();
     painter.rect_filled(rect, r, pal.elevated);
     painter.rect_stroke(rect, r, Stroke::new(1.0, pal.border), StrokeKind::Inside);
@@ -1504,15 +1582,17 @@ pub fn live_pill(ui: &mut Ui, pal: &Palette, live: bool, interval_ms: u64, pulse
     }
 }
 
+/// Soft dialog: 16dp radius on a solid surface with a gentle shadow,
+/// floating over the `scrim`.
 fn modal_frame(pal: &Palette) -> Frame {
     Frame::NONE
         .fill(pal.popup)
-        .stroke(Stroke::new(1.0, pal.border_strong))
+        .stroke(Stroke::new(1.0, pal.border))
         .corner_radius(CornerRadius::same(16))
         .inner_margin(Margin::same(20))
         .shadow(Shadow {
-            offset: [0, 16],
-            blur: 44,
+            offset: [0, 8],
+            blur: 24,
             spread: 0,
             color: Color32::from_black_alpha(if pal.dark { 165 } else { 56 }),
         })
@@ -1544,30 +1624,31 @@ fn props_section(ui: &mut Ui, title: &str, pal: &Palette) {
     ui.add_space(2.0);
 }
 
+/// M3 snackbar: `inverseSurface` fill, `corner.extraSmall` (4dp) radius and
+/// `inverseOnSurface` text, with a small status icon.
 fn toast_card(ui: &mut Ui, t: &Toast, pal: &Palette) {
     let accent = if t.ok { pal.good } else { pal.danger };
     Frame::NONE
-        .fill(pal.popup)
-        .stroke(Stroke::new(1.0, Palette::soft(accent, 0.50)))
-        .corner_radius(CornerRadius::same(13))
+        .fill(pal.inverse_surface)
+        .corner_radius(CornerRadius::same(8))
         .inner_margin(Margin::same(12))
         .shadow(Shadow {
-            offset: [0, 10],
-            blur: 28,
+            offset: [0, 6],
+            blur: 20,
             spread: 0,
-            color: Color32::from_black_alpha(if pal.dark { 140 } else { 40 }),
+            color: Color32::from_black_alpha(120),
         })
         .show(ui, |ui| {
             ui.set_width(336.0);
             ui.horizontal_top(|ui| {
                 ui.spacing_mut().item_spacing.x = 10.0;
                 let (r, _) = ui.allocate_exact_size(Vec2::splat(26.0), Sense::hover());
-                ui.painter().circle_filled(r.center(), 13.0, Palette::soft(accent, 0.18));
+                ui.painter().circle_filled(r.center(), 13.0, Palette::soft(accent, 0.22));
                 paint_icon(
                     ui.painter(),
                     Rect::from_center_size(r.center(), Vec2::splat(14.0)),
                     if t.ok { Icon::Check } else { Icon::Warning },
-                    accent,
+                    if t.ok { pal.good } else { pal.danger },
                     1.25,
                 );
                 ui.vertical(|ui| {
@@ -1575,14 +1656,19 @@ fn toast_card(ui: &mut Ui, t: &Toast, pal: &Palette) {
                     ui.add(
                         Label::new(
                             RichText::new(&t.title)
-                                .font(theme::font_semibold(13.0))
-                                .color(pal.text),
+                                .font(theme::font_label_large(13.0))
+                                .color(pal.inverse_on_surface),
                         )
                         .wrap(),
                     );
                     if !t.detail.is_empty() {
                         ui.add(
-                            Label::new(RichText::new(&t.detail).size(12.0).color(pal.muted)).wrap(),
+                            Label::new(
+                                RichText::new(&t.detail)
+                                    .font(theme::font_body_medium(12.0))
+                                    .color(Palette::soft(pal.inverse_on_surface, 0.72)),
+                            )
+                            .wrap(),
                         );
                     }
                 });

@@ -11,28 +11,10 @@ use tm_core::SystemSnapshot;
 use crate::app::{Loadable, TaskManagerApp};
 use crate::icons::{Icon, paint_icon};
 use crate::ipc::AppCommand;
+use crate::license;
 use crate::settings::{Accent, Settings, ThemeMode};
 use crate::theme::{self, Palette};
 use crate::widgets::{self, ButtonKind};
-
-/// Public copy of the End User License Agreement, linked from Settings → About.
-const EULA_URL: &str =
-    "https://github.com/csirserc/Win_Task_Manager_Rust/blob/main/EULA.md";
-
-/// `widgets::kv` counterpart whose value is an external hyperlink.
-fn kv_link(ui: &mut Ui, label: &str, text: &str, url: &str, pal: &Palette) {
-    ui.horizontal_top(|ui| {
-        ui.spacing_mut().item_spacing.x = 8.0;
-        ui.allocate_ui_with_layout(
-            Vec2::new(106.0, 18.0),
-            Layout::left_to_right(Align::Min),
-            |ui| {
-                ui.add(Label::new(RichText::new(label).size(12.0).color(pal.muted)).wrap());
-            },
-        );
-        ui.hyperlink_to(RichText::new(text).size(12.5).color(pal.accent), url);
-    });
-}
 
 pub fn show(
     app: &mut TaskManagerApp,
@@ -47,7 +29,6 @@ pub fn show(
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             let mut changed = false;
-
             // ---- Startup -------------------------------------------------
             section(ui, pal, "Startup", "Launch Rust Task Manager automatically when you sign in", |ui| {
                 startup_card(ui, pal, app);
@@ -297,9 +278,6 @@ pub fn show(
                 widgets::hline(ui, pal);
                 ui.add_space(10.0);
                 ui.spacing_mut().item_spacing.y = 6.0;
-                widgets::kv(ui, "Owner", "CSIR-SERC — sole owner", pal);
-                widgets::kv(ui, "License", "Proprietary · CSIR-SERC", pal);
-                kv_link(ui, "EULA", "View End User License Agreement on GitHub", EULA_URL, pal);
                 widgets::kv(ui, "Interface", "egui / eframe 0.38", pal);
                 widgets::kv(ui, "Data sources", "Win32 · NtQuerySystemInformation · PDH · DXGI", pal);
                 widgets::kv(ui, "Target", "Windows 10 22H2 and Windows 11 · x64", pal);
@@ -318,6 +296,77 @@ pub fn show(
                     );
                 }
             });
+
+            ui.add_space(12.0);
+
+            // ---- License & Ownership --------------------------------------
+            section(
+                ui,
+                pal,
+                "License & ownership",
+                "Who owns this software and what governs its use",
+                |ui| {
+                    ui.horizontal_top(|ui| {
+                        ui.spacing_mut().item_spacing.x = 12.0;
+                        let (r, _) = ui.allocate_exact_size(Vec2::splat(40.0), Sense::hover());
+                        ui.painter().rect_filled(
+                            r,
+                            CornerRadius::same(theme::RADIUS_M),
+                            pal.primary_container,
+                        );
+                        paint_icon(
+                            ui.painter(),
+                            Rect::from_center_size(r.center(), Vec2::splat(21.0)),
+                            Icon::ShieldCheck,
+                            pal.on_primary_container,
+                            1.15,
+                        );
+                        ui.vertical(|ui| {
+                            ui.spacing_mut().item_spacing.y = 3.0;
+                            ui.label(
+                                RichText::new(license::OWNER)
+                                    .font(theme::font_title_small(13.5))
+                                    .color(pal.text),
+                            );
+                            ui.add(
+                                Label::new(
+                                    RichText::new(license::OWNER_FULL)
+                                        .font(theme::font_body_medium(12.0))
+                                        .color(pal.muted),
+                                )
+                                .wrap(),
+                            );
+                        });
+                    });
+                    ui.add_space(10.0);
+                    widgets::hline(ui, pal);
+                    ui.add_space(10.0);
+                    ui.spacing_mut().item_spacing.y = 6.0;
+                    widgets::kv(ui, "Owner", "CSIR-SERC — sole owner", pal);
+                    widgets::kv(ui, "License", license::LICENSE_LABEL, pal);
+                    widgets::kv(ui, "Copyright", license::COPYRIGHT, pal);
+                    ui.add_space(6.0);
+                    ui.horizontal(|ui| {
+                        if widgets::button_ex(
+                            ui,
+                            "View End User License Agreement",
+                            Some(Icon::External),
+                            ButtonKind::Primary,
+                            pal,
+                            true,
+                        )
+                        .clicked()
+                        {
+                            license::open_eula(ui);
+                        }
+                        ui.label(
+                            RichText::new("The EULA also lives in the bottom status bar of every page.")
+                                .font(theme::font_body_medium(12.0))
+                                .color(pal.muted),
+                        );
+                    });
+                },
+            );
 
             if changed {
                 app.settings.save();

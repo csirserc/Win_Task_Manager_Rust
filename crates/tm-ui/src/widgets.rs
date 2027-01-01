@@ -11,20 +11,27 @@ use eframe::egui::{
 use crate::icons::{Icon, paint_icon};
 use crate::theme::{self, Palette, mix};
 
+/// The card corner radius used across the whole app (16dp).
 pub const CARD_RADIUS: u8 = 16;
+/// The standard gap between cards and sections (16dp).
+pub const SECTION_GAP: f32 = 16.0;
+/// The standard horizontal page padding (24dp).
+pub const PAGE_PADDING: i8 = 24;
 
-/// Frosted-glass card frame: translucent fill, hairline rim and a soft shadow.
+/// Soft card: solid surface, 1dp hairline border and a barely-there shadow.
+/// One padding (20dp) and one radius for every card in the app so the grid
+/// reads evenly.
 pub fn card_frame(pal: &Palette) -> Frame {
     Frame::NONE
         .fill(pal.card)
         .stroke(Stroke::new(1.0, pal.border))
         .corner_radius(CornerRadius::same(CARD_RADIUS))
-        .inner_margin(Margin::same(16))
+        .inner_margin(Margin::same(20))
         .shadow(Shadow {
-            offset: [0, 8],
-            blur: 26,
+            offset: [0, 1],
+            blur: 6,
             spread: 0,
-            color: pal.shadow(if pal.dark { 44 } else { 18 }),
+            color: pal.shadow(if pal.dark { 36 } else { 10 }),
         })
 }
 
@@ -41,22 +48,34 @@ pub fn card<R>(ui: &mut Ui, pal: &Palette, add: impl FnOnce(&mut Ui) -> R) -> R 
     resp.inner
 }
 
-/// Inset glass tile drawn on top of a card.
+/// Inset tile drawn on top of a card: a slightly deeper soft fill with a
+/// 12dp radius and a hairline border.
 pub fn inset_frame(pal: &Palette) -> Frame {
     Frame::NONE
         .fill(pal.elevated)
         .stroke(Stroke::new(1.0, pal.border))
-        .corner_radius(CornerRadius::same(11))
-        .inner_margin(Margin::same(12))
+        .corner_radius(CornerRadius::same(12))
+        .inner_margin(Margin::same(14))
 }
 
+/// Uniform card header: 15px semibold title, 12px muted subtitle, actions
+/// right-aligned on the same baseline.
 pub fn card_header(ui: &mut Ui, title: &str, subtitle: Option<&str>, pal: &Palette, right: impl FnOnce(&mut Ui)) {
     ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 8.0;
         ui.vertical(|ui| {
             ui.spacing_mut().item_spacing.y = 2.0;
-            ui.label(RichText::new(title).size(14.5).color(pal.text).font(theme::font_semibold(14.5)));
+            ui.label(
+                RichText::new(title)
+                    .font(theme::font_title_medium(15.0))
+                    .color(pal.text),
+            );
             if let Some(sub) = subtitle {
-                ui.label(RichText::new(sub).size(11.5).color(pal.muted));
+                ui.label(
+                    RichText::new(sub)
+                        .font(theme::font_body_medium(12.0))
+                        .color(pal.muted),
+                );
             }
         });
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -91,23 +110,40 @@ pub fn button_ex(
     pal: &Palette,
     enabled: bool,
 ) -> Response {
-    let font = theme::font_medium(13.0);
-    let base_fg = if enabled {
+    // Soft buttons: 36dp tall, 10dp radius, in four styles — filled
+    // (Primary), tonal (Secondary), outlined (Toggle), text (Ghost) plus
+    // error variants. Hover/press apply a gentle state layer.
+    let font = theme::font_label_large(13.0);
+    let (base_fg, base_bg, outline) = if enabled {
         match kind {
-            ButtonKind::Primary => pal.on_accent,
-            ButtonKind::Secondary => pal.text,
-            ButtonKind::Ghost => pal.muted,
-            ButtonKind::Toggle => pal.accent,
-            ButtonKind::Danger => pal.on_danger,
-            ButtonKind::DangerSoft => pal.danger,
+            ButtonKind::Primary => (pal.on_accent, pal.accent, None),
+            ButtonKind::Secondary => (
+                pal.on_secondary_container,
+                pal.secondary_container,
+                None,
+            ),
+            ButtonKind::Ghost => (pal.accent, Color32::TRANSPARENT, None),
+            ButtonKind::Toggle => (pal.on_primary_container, pal.primary_container, Some(pal.accent)),
+            ButtonKind::Danger => (pal.on_danger, pal.danger, None),
+            ButtonKind::DangerSoft => (
+                pal.on_error_container,
+                pal.error_container,
+                Some(pal.danger),
+            ),
         }
     } else {
-        Palette::soft(pal.muted, 0.78)
+        // Disabled buttons keep their shape but drop to the M3 disabled
+        // colours (onSurface 38% on surfaceContainer 12%).
+        (
+            Palette::soft(pal.text, 0.38),
+            Palette::soft(pal.surface_container_high, 0.12),
+            Some(Palette::soft(pal.text, 0.12)),
+        )
     };
     let probe = ui.painter().layout_no_wrap(text.to_owned(), font.clone(), base_fg);
     let icon_extra = if icon.is_some() { 18.0 } else { 0.0 };
-    let width = (probe.size().x + icon_extra + 26.0).max(if icon.is_some() { 34.0 } else { 0.0 });
-    let height = 30.0;
+    let width = (probe.size().x + icon_extra + 28.0).max(if icon.is_some() { 36.0 } else { 0.0 });
+    let height = 36.0;
     let sense = if enabled { Sense::click() } else { Sense::hover() };
     let (rect, resp) = ui.allocate_exact_size(Vec2::new(width, height), sense);
     if !ui.is_rect_visible(rect) {
@@ -118,70 +154,45 @@ pub fn button_ex(
     if hovered {
         ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
     }
-    // Ease hover highlights so the interface feels fluid rather than binary.
+    // Ease state-layer transitions so the interface feels fluid, not binary.
     let hover_t = if enabled {
         ui.ctx().animate_bool_responsive(resp.id.with("hover"), hovered)
     } else {
         0.0
     };
 
-    let mut fg = base_fg;
-    let (bg, border): (Color32, Stroke) = match kind {
-        ButtonKind::Primary => {
-            let bg = mix(pal.accent, mix(pal.accent, Color32::WHITE, 0.16), hover_t);
-            let bg = if pressed { mix(bg, Color32::BLACK, 0.12) } else { bg };
-            (bg, Stroke::NONE)
-        }
-        ButtonKind::Secondary => {
-            let bg = mix(pal.control, pal.control_hover, hover_t);
-            let border = mix(pal.border, pal.border_strong, hover_t);
-            let bg = if pressed { mix(bg, pal.border_strong, 0.5) } else { bg };
-            (bg, Stroke::new(1.0, border))
-        }
-        ButtonKind::Ghost => {
-            fg = mix(base_fg, pal.text, hover_t);
-            let bg = Palette::soft(pal.control, if pressed { (hover_t + 0.25).min(1.0) } else { hover_t });
-            (bg, Stroke::NONE)
-        }
-        ButtonKind::Toggle => {
-            let alpha = if pressed { 0.30 } else { 0.15 + 0.10 * hover_t };
-            (
-                Palette::soft(pal.accent, alpha),
-                Stroke::new(1.0, Palette::soft(pal.accent, 0.42 + 0.12 * hover_t)),
-            )
-        }
-        ButtonKind::Danger => {
-            let bg = mix(pal.danger, mix(pal.danger, Color32::WHITE, 0.14), hover_t);
-            let bg = if pressed { mix(bg, Color32::BLACK, 0.12) } else { bg };
-            (bg, Stroke::NONE)
-        }
-        ButtonKind::DangerSoft => {
-            let alpha = if pressed { 0.28 } else { 0.12 + 0.10 * hover_t };
-            (
-                Palette::soft(pal.danger, alpha),
-                Stroke::new(1.0, Palette::soft(pal.danger, 0.40 + 0.14 * hover_t)),
-            )
-        }
+    // State layer: onPrimary/onSurface 8% on hover, 12% while pressed.
+    let layer_fg = match kind {
+        ButtonKind::Primary | ButtonKind::Danger => base_fg,
+        ButtonKind::Ghost => base_fg,
+        _ => pal.text,
+    };
+    let layer_alpha = if pressed { 0.12 } else { 0.08 * hover_t };
+    let mut bg = base_bg;
+    if layer_alpha > 0.0 && bg != Color32::TRANSPARENT {
+        bg = theme::state_layer(bg, layer_fg, layer_alpha);
+    }
+    let fg = if kind == ButtonKind::Ghost && hovered {
+        mix(base_fg, pal.text, 0.25)
+    } else {
+        base_fg
     };
 
     let painter = ui.painter_at(rect.expand(1.0));
-    let radius = CornerRadius::same(9);
+    let radius = CornerRadius::same(10);
     if bg != Color32::TRANSPARENT {
         painter.rect_filled(rect, radius, bg);
     }
-    if border != Stroke::NONE {
-        painter.rect_stroke(rect, radius, border, egui::StrokeKind::Inside);
-    }
-    if enabled && matches!(kind, ButtonKind::Primary) {
-        theme::paint_top_highlight(&painter, rect.shrink2(Vec2::new(1.0, 1.0)), 9.0, Color32::from_white_alpha(60));
+    if let Some(outline_color) = outline {
+        painter.rect_stroke(rect, radius, Stroke::new(1.0, outline_color), egui::StrokeKind::Inside);
     }
 
     let content_w = icon_extra + probe.size().x;
     let x0 = rect.center().x - content_w * 0.5;
     if let Some(icon) = icon {
         let icon_rect = egui::Rect::from_center_size(
-            Pos2::new(x0 + 7.5, rect.center().y),
-            Vec2::splat(15.0),
+            Pos2::new(x0 + 7.0, rect.center().y),
+            Vec2::splat(16.0),
         );
         paint_icon(&painter, icon_rect, icon, fg, 1.1);
     }
@@ -199,7 +210,8 @@ pub fn button_ex(
     resp
 }
 
-/// Square icon-only button (30x30).
+/// Soft icon button: a 36dp rounded-square target with a gentle state-layer
+/// fill. When `active`, the fill becomes a tonal accent tint.
 pub fn icon_button(
     ui: &mut Ui,
     icon: Icon,
@@ -208,11 +220,12 @@ pub fn icon_button(
     pal: &Palette,
     enabled: bool,
 ) -> Response {
-    let (rect, resp) = ui.allocate_exact_size(Vec2::splat(30.0), if enabled { Sense::click() } else { Sense::hover() });
+    let (rect, resp) = ui.allocate_exact_size(Vec2::splat(36.0), if enabled { Sense::click() } else { Sense::hover() });
     if !ui.is_rect_visible(rect) {
         return resp.on_hover_text(tooltip);
     }
     let hovered = enabled && resp.hovered();
+    let pressed = enabled && resp.is_pointer_button_down_on();
     if hovered {
         ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
     }
@@ -222,18 +235,27 @@ pub fn icon_button(
     } else {
         0.0
     };
-    let bg = if active {
-        Palette::soft(pal.accent, 0.16 + 0.06 * hover_t)
-    } else {
-        Palette::soft(pal.control, hover_t)
-    };
-    if bg != Color32::TRANSPARENT {
-        painter.rect_filled(rect, CornerRadius::same(9), bg);
+    let layer_alpha = if pressed { 0.12 } else { 0.08 * hover_t };
+    if active {
+        painter.rect_filled(rect, CornerRadius::same(10), pal.primary_container);
+        if layer_alpha > 0.0 {
+            painter.rect_filled(
+                rect,
+                CornerRadius::same(10),
+                theme::state_layer(pal.primary_container, pal.text, layer_alpha),
+            );
+        }
+    } else if layer_alpha > 0.0 {
+        painter.rect_filled(
+            rect,
+            CornerRadius::same(10),
+            Palette::soft(pal.text, layer_alpha),
+        );
     }
     let fg = if !enabled {
-        Palette::soft(pal.faint, 0.7)
+        Palette::soft(pal.text, 0.38)
     } else if active {
-        pal.accent
+        pal.on_primary_container
     } else if hovered {
         pal.text
     } else {
@@ -241,7 +263,7 @@ pub fn icon_button(
     };
     paint_icon(
         painter,
-        egui::Rect::from_center_size(rect.center(), Vec2::splat(16.0)),
+        egui::Rect::from_center_size(rect.center(), Vec2::splat(18.0)),
         icon,
         fg,
         1.1,
@@ -249,7 +271,8 @@ pub fn icon_button(
     resp.on_hover_text(tooltip)
 }
 
-/// Horizontal segmented control. Returns true when the selection changed.
+/// Soft segmented control: one muted track with a raised white pill marking
+/// the selection. Returns true when the selection changed.
 pub fn segmented(
     ui: &mut Ui,
     options: &[&str],
@@ -260,22 +283,25 @@ pub fn segmented(
     if options.is_empty() {
         return false;
     }
-    let font = theme::font_medium(12.5);
-    let heights = 30.0;
+    let font = theme::font_label_large(12.5);
+    let heights = 34.0;
+    let pad = 3.0;
     let mut widths: Vec<f32> = options
         .iter()
         .map(|o| {
             let g = ui.painter().layout_no_wrap((*o).to_owned(), font.clone(), pal.text);
-            (g.size().x + 26.0).max(48.0)
+            (g.size().x + 24.0).max(48.0)
         })
         .collect();
     if let Some(total) = fill_width {
-        let each = ((total - 6.0) / options.len() as f32).max(30.0);
+        let each = ((total - pad * 2.0) / options.len() as f32).max(36.0);
         widths = vec![each; options.len()];
     }
-    let total_w: f32 = widths.iter().sum::<f32>() + 6.0;
+    let inner_w: f32 = widths.iter().sum();
+    let total_w = inner_w + pad * 2.0;
     let (rect, _) = ui.allocate_exact_size(Vec2::new(total_w, heights), Sense::hover());
     let painter = ui.painter().clone();
+    // Muted track.
     painter.rect_filled(rect, CornerRadius::same(10), pal.control);
     painter.rect_stroke(
         rect,
@@ -284,29 +310,45 @@ pub fn segmented(
         egui::StrokeKind::Inside,
     );
     let mut changed = false;
-    let mut x = rect.left() + 3.0;
+    let mut x = rect.left() + pad;
     for (i, label) in options.iter().enumerate() {
         let w = widths[i];
-        let seg_rect = egui::Rect::from_min_size(Pos2::new(x, rect.top() + 3.0), Vec2::new(w, heights - 6.0));
+        let seg_rect = egui::Rect::from_min_size(
+            Pos2::new(x, rect.top() + pad),
+            Vec2::new(w, heights - pad * 2.0),
+        );
         let id = ui.scope_id().with(("seg", label, i));
         let resp = ui.interact(seg_rect, id, Sense::click());
         let active = i == *selected;
         let t = ui.ctx().animate_bool_responsive(id.with("active"), active);
         let hover_t = ui.ctx().animate_bool_responsive(id.with("hover"), resp.hovered() && !active);
-        if resp.hovered() && !active {
+        if resp.hovered() {
             ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
         }
-        if hover_t > 0.001 {
-            painter.rect_filled(seg_rect, CornerRadius::same(8), Palette::soft(pal.control_hover, hover_t));
-        }
+        // Raised white pill for the selected segment.
         if t > 0.001 {
-            let pill = Palette::soft(pal.accent, t);
-            painter.rect_filled(seg_rect, CornerRadius::same(8), pill);
-            let hi = Color32::from_white_alpha((70.0 * t).round() as u8);
-            theme::paint_top_highlight(&painter, seg_rect, 8.0, hi);
+            let pill_rect = seg_rect.shrink2(Vec2::splat(0.5));
+            painter.add(Shadow {
+                offset: [0, 1],
+                blur: 4,
+                spread: 0,
+                color: pal.shadow(if pal.dark { 60 } else { 16 }),
+            }
+            .as_shape(pill_rect, CornerRadius::same(8)));
+            painter.rect_filled(
+                pill_rect,
+                CornerRadius::same(8),
+                mix(pal.control, pal.surface_bright, t),
+            );
         }
-        let idle_fg = mix(pal.muted, pal.text, if active { 0.0 } else { hover_t });
-        let fg = mix(idle_fg, pal.on_accent, t);
+        if hover_t > 0.001 && !active {
+            painter.rect_filled(
+                seg_rect,
+                CornerRadius::same(8),
+                Palette::soft(pal.text, 0.06 * hover_t),
+            );
+        }
+        let fg = mix(pal.muted, pal.text, t.max(hover_t * 0.5));
         let g = painter.layout_no_wrap((*label).to_owned(), font.clone(), fg);
         painter.galley(
             Pos2::new(
@@ -325,10 +367,12 @@ pub fn segmented(
     changed
 }
 
-/// Toggle switch (38x22). The caller owns the state and decides when to flip it.
+/// Soft switch (46x28): the track fills with the accent when on and the
+/// thumb grows slightly with a check icon. The caller owns the state and
+/// decides when to flip it.
 pub fn switch(ui: &mut Ui, on: bool, enabled: bool, pal: &Palette) -> Response {
     let (rect, resp) = ui.allocate_exact_size(
-        Vec2::new(38.0, 22.0),
+        Vec2::new(46.0, 28.0),
         if enabled { Sense::click() } else { Sense::hover() },
     );
     if !ui.is_rect_visible(rect) {
@@ -340,38 +384,48 @@ pub fn switch(ui: &mut Ui, on: bool, enabled: bool, pal: &Palette) -> Response {
         ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
     }
     let painter = ui.painter();
-    // Disabled switches keep the knob on the correct side but fade the track
-    // towards the neutral track colour so they read as read-only.
+    // Disabled switches keep the thumb on the correct side but fade towards
+    // the neutral track colour so they read as read-only.
     let track_t = if enabled { t } else { t * 0.35 };
-    let track_color = mix(pal.track, pal.accent, track_t);
-    let track_color = if hovered {
-        if on {
-            mix(track_color, Color32::WHITE, 0.12)
-        } else {
-            mix(track_color, pal.muted, 0.18)
-        }
-    } else {
-        track_color
-    };
-    let track = egui::Rect::from_center_size(rect.center(), Vec2::new(38.0, 22.0));
-    painter.rect_filled(track, CornerRadius::same(11), track_color);
+    let track_color = mix(pal.control, pal.accent, track_t);
+    let track = egui::Rect::from_center_size(rect.center(), Vec2::new(46.0, 28.0));
+    painter.rect_filled(track, CornerRadius::same(14), track_color);
     if !on {
         painter.rect_stroke(
             track,
-            CornerRadius::same(11),
-            Stroke::new(1.0, if hovered { pal.border_strong } else { pal.border }),
+            CornerRadius::same(14),
+            Stroke::new(1.5, if hovered { pal.border_strong } else { pal.border }),
             egui::StrokeKind::Inside,
         );
     }
-    let knob_x = egui::lerp((track.left() + 11.0)..=(track.right() - 11.0), t);
-    let knob_color = if enabled {
-        Color32::from_rgb(0xF7, 0xFA, 0xFD)
+    if hovered && enabled {
+        let halo_x = egui::lerp((track.left() + 14.0)..=(track.right() - 14.0), t);
+        painter.circle_filled(
+            Pos2::new(halo_x, track.center().y),
+            18.0,
+            Palette::soft(if on { pal.on_accent } else { pal.text }, 0.08),
+        );
+    }
+    // Thumb: 20dp off, 22dp on.
+    let thumb_r = egui::lerp(10.0..=11.0, t);
+    let thumb_x = egui::lerp((track.left() + thumb_r + 2.0)..=(track.right() - thumb_r - 2.0), t);
+    let thumb_color = if enabled {
+        mix(pal.faint, Color32::WHITE, t)
     } else {
-        Color32::from_rgb(0xC9, 0xD2, 0xDC)
+        mix(pal.faint, Color32::from_rgb(0xC9, 0xD2, 0xDC), t)
     };
-    let knob = Pos2::new(knob_x, track.center().y);
-    painter.circle_filled(knob + Vec2::new(0.0, 1.0), 8.0, Color32::from_black_alpha(48));
-    painter.circle_filled(knob, 8.0, knob_color);
+    let thumb = Pos2::new(thumb_x, track.center().y);
+    painter.circle_filled(thumb + Vec2::new(0.0, 1.0), thumb_r, Color32::from_black_alpha(36));
+    painter.circle_filled(thumb, thumb_r, thumb_color);
+    if t > 0.5 {
+        paint_icon(
+            painter,
+            egui::Rect::from_center_size(thumb, Vec2::splat(13.0)),
+            Icon::Check,
+            pal.accent,
+            1.2,
+        );
+    }
     resp
 }
 
@@ -413,14 +467,14 @@ pub fn chip_toggle(ui: &mut Ui, text: &str, on: bool, pal: &Palette) -> Response
     resp
 }
 
-/// Small rounded status pill.
+/// Soft chip: 8dp radius, 22dp tall, labelMedium text.
 pub fn badge(ui: &mut Ui, text: &str, fg: Color32, bg: Color32) -> Response {
-    let font = theme::font_medium(11.0);
+    let font = theme::font_label_medium(11.5);
     let g = ui.painter().layout_no_wrap(text.to_owned(), font, fg);
-    let (rect, resp) = ui.allocate_exact_size(Vec2::new(g.size().x + 14.0, 20.0), Sense::hover());
+    let (rect, resp) = ui.allocate_exact_size(Vec2::new(g.size().x + 14.0, 22.0), Sense::hover());
     if ui.is_rect_visible(rect) {
         let painter = ui.painter();
-        painter.rect_filled(rect, CornerRadius::same(10), bg);
+        painter.rect_filled(rect, CornerRadius::same(theme::RADIUS_S), bg);
         painter.galley(
             Pos2::new(rect.center().x - g.size().x * 0.5, rect.center().y - g.size().y * 0.5),
             g,
@@ -742,11 +796,13 @@ pub fn vspace(ui: &mut Ui, height: f32) {
     ui.add_space(height);
 }
 
-/// A plain horizontal rule in the palette's border colour.
+/// M3 divider: a 1dp `outlineVariant` rule spanning the available width.
 pub fn hline(ui: &mut Ui, pal: &Palette) {
     let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 1.0), Sense::hover());
-    ui.painter()
-        .line_segment([rect.left_center(), rect.right_center()], Stroke::new(1.0, pal.border));
+    ui.painter().line_segment(
+        [rect.left_center(), rect.right_center()],
+        Stroke::new(1.0, pal.outline_variant),
+    );
 }
 
 /// Wrap text with a muted label style.

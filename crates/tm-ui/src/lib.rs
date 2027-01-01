@@ -5,6 +5,7 @@ pub mod app;
 pub mod charts;
 pub mod icons;
 pub mod ipc;
+pub mod license;
 pub mod pages;
 pub mod settings;
 pub mod theme;

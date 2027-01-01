@@ -363,7 +363,7 @@ fn service_detail(
         .corner_radius(CornerRadius::same(widgets::CARD_RADIUS))
         .inner_margin(Margin::same(16))
         .show(ui, |ui| {
-            ui.set_width((width - 32.0).max(100.0));
+            ui.set_width((width - 40.0).max(100.0));
             ui.set_height((height - 32.0).max(100.0));
             let Some(s) = service else {
                 ui.vertical_centered(|ui| {

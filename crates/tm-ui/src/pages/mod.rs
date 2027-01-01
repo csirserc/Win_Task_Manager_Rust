@@ -85,7 +85,7 @@ pub fn range_selector(ui: &mut Ui, secs: &mut u64, pal: &Palette) -> bool {
 
 /// A small rounded tile showing a label, a big value and an optional sub-line.
 pub fn stat_tile(ui: &mut Ui, label: &str, value: &str, sub: Option<&str>, pal: &Palette) {
-    let resp = Frame::NONE
+    Frame::NONE
         .fill(pal.elevated)
         .stroke(egui::Stroke::new(1.0, pal.border))
         .corner_radius(egui::CornerRadius::same(12))
@@ -108,7 +108,6 @@ pub fn stat_tile(ui: &mut Ui, label: &str, value: &str, sub: Option<&str>, pal: 
                 ui.label(RichText::new(sub).size(11.0).color(pal.faint));
             }
         });
-    crate::theme::paint_top_highlight(ui.painter(), resp.response.rect, 12.0, pal.highlight);
 }
 
 /// Square rounded app icon with the first letter of the process name and a
@@ -150,7 +149,7 @@ pub fn fixed_width_card(
     ui.allocate_ui_with_layout(Vec2::new(width, height), Layout::top_down(Align::Min), |ui| {
         ui.set_width(width);
         widgets::card(ui, pal, |ui| {
-            ui.set_width(width - 32.0);
+            ui.set_width(width - 40.0);
             add(ui);
         });
     });
